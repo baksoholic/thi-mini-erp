@@ -1,0 +1,221 @@
+{
+  "project_title": "Mini ERP Business Division YPI Tunas Harapan Ilahi (THI)",
+  "app_type": "dashboard / enterprise_erp",
+  "theme_strategy": {
+    "default_mode": "light",
+    "style": "Executive Glassmorphism & High-Clarity Enterprise ERP",
+    "concept": "Modern Islamic Foundation Enterprise Management — fusing Deep Emerald Green institutional trust, Islamic geometric subtlety, and crisp accounting precision with glassmorphic depth",
+    "target_viewports": "14–15 inch laptops (dense accounting & management) + responsive touch layout for POS Kasir & Kitchen Logistics (tablet/mobile)"
+  },
+  "typography": {
+    "heading_font": "Plus Jakarta Sans Variable, sans-serif",
+    "body_font": "Plus Jakarta Sans Variable, sans-serif",
+    "mono_font": "JetBrains Mono Variable, monospace",
+    "font_imports": [
+      "@import \"@fontsource-variable/plus-jakarta-sans\";",
+      "@import \"@fontsource-variable/jetbrains-mono\";"
+    ],
+    "scale_px": {
+      "display": 48,
+      "h1": 36,
+      "h2": 28,
+      "h3": 20,
+      "h4": 16,
+      "body": 15,
+      "caption": 14
+    },
+    "rules": {
+      "financial_numbers": "Always use font-mono tabular-nums for Rupiah currency, stock counters, amortization numbers, invoice totals, and journal amounts",
+      "currency_format": "Indonesian Rupiah with dots thousands separator (e.g., Rp 1.250.000)",
+      "date_format": "Indonesian locale DD MMM YYYY (e.g., 24 Okt 2026 / 14:30 WIB)",
+      "tracking": "tracking-tight for headings (h1-h3), tracking-normal for body text, tracking-[0.15em] for uppercase badges/labels"
+    }
+  },
+  "colors": {
+    "brand": {
+      "primary": "#005929",
+      "primary_hover": "#004720",
+      "secondary": "#00834A",
+      "secondary_hover": "#006d3d",
+      "accent_gold": "#C6A15B",
+      "accent_gold_hover": "#B38F48",
+      "gold_light": "#FBF6E9",
+      "emerald_subtle": "#EDF7F1"
+    },
+    "surfaces": [
+      {
+        "name": "page",
+        "kind": "solid",
+        "bg": "#F8FAFC",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#475569"
+      },
+      {
+        "name": "panel",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#64748B",
+        "roles": {
+          "link": "#005929",
+          "error": "#DC2626",
+          "success": "#16A34A",
+          "warning": "#D97706"
+        }
+      },
+      {
+        "name": "sidebar_dark",
+        "kind": "solid",
+        "bg": "#003D1C",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#A7F3D0",
+        "roles": {
+          "link": "#D6AD50",
+          "active_bg": "#005929",
+          "badge_bg": "#C6A15B",
+          "badge_text": "#003D1C"
+        }
+      },
+      {
+        "name": "glass_card",
+        "kind": "glass",
+        "contrast_against": "#F1F5F9",
+        "guarantee": "backdrop-blur-md bg-white/85 border border-emerald-900/10 shadow-sm",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#475569"
+      },
+      {
+        "name": "executive_hero",
+        "kind": "solid",
+        "bg": "#005929",
+        "on_bg": "#FFFFFF",
+        "on_bg_muted": "#D1FAE5",
+        "roles": {
+          "accent": "#F7D78A",
+          "link": "#FBF6E9"
+        }
+      },
+      {
+        "name": "kpi_emerald",
+        "kind": "solid",
+        "bg": "#EDF7F1",
+        "on_bg": "#005929",
+        "on_bg_muted": "#065F46"
+      },
+      {
+        "name": "kpi_gold",
+        "kind": "solid",
+        "bg": "#FEF9EE",
+        "on_bg": "#78350F",
+        "on_bg_muted": "#92400E"
+      },
+      {
+        "name": "pos_cart_sidebar",
+        "kind": "solid",
+        "bg": "#FFFFFF",
+        "on_bg": "#0F172A",
+        "on_bg_muted": "#64748B"
+      },
+      {
+        "name": "thermal_receipt_preview",
+        "kind": "solid",
+        "bg": "#FEFCE8",
+        "on_bg": "#1C1917",
+        "on_bg_muted": "#44403C"
+      }
+    ],
+    "accent": "#005929",
+    "on_accent": "#FFFFFF"
+  },
+  "entry_surfaces": {
+    "/": "Executive dashboard view — top stat metrics grid, business unit revenue charts, and operational quick action hub",
+    "/login": "Branded executive split login — YPI Tunas Harapan Ilahi institutional portal left, Google & Role sign-in container right",
+    "/pos": "Full-viewport responsive POS interface — quick category/search product grid left, active transactional cart & quick payment right",
+    "/katering": "Kitchen logistcs & order tracker split dashboard — daily meal distribution board with student/employee filter matrix",
+    "/finance": "Financing & payroll installment portal — amortization schedule, application review modal, and HRMS batch sync status",
+    "/accounting": "Executive Ledger & Financial Statement generator — Laba Rugi / Neraca dual-table view with unit switch and PDF export",
+    "/hrms-sync": "HRMS bridge monitor — status timeline, employee roster pull, payroll deduction push, retry dispatch table"
+  },
+  "layout_and_navigation": {
+    "shell_structure": "Collapsible Executive Sidebar (260px wide, deep emerald #003D1C) + Top Header with Unit Selector, Islamic Calendar indicator, notification bell, Role Badge, and User Profile dropdown",
+    "roles": [
+      {"id": "super_admin", "name": "Super Admin", "badge_color": "bg-emerald-800 text-white"},
+      {"id": "admin_keuangan", "name": "Admin Keuangan", "badge_color": "bg-amber-700 text-white"},
+      {"id": "kasir", "name": "Kasir THI Mart", "badge_color": "bg-emerald-600 text-white"},
+      {"id": "admin_katering", "name": "Admin Katering", "badge_color": "bg-teal-700 text-white"},
+      {"id": "admin_finance", "name": "Admin Finance Pegawai", "badge_color": "bg-indigo-700 text-white"},
+      {"id": "pegawai", "name": "Pegawai Portal", "badge_color": "bg-slate-700 text-white"}
+    ],
+    "sidebar_navigation_modules": [
+      {
+        "group": "Utama",
+        "items": [
+          {"label": "Dashboard KPI", "path": "/", "icon": "LayoutDashboard", "roles": ["all"]}
+        ]
+      },
+      {
+        "group": "Unit Bisnis",
+        "items": [
+          {"label": "THI Mart (POS & Kasir)", "path": "/pos", "icon": "ShoppingCart", "roles": ["super_admin", "admin_keuangan", "kasir"]},
+          {"label": "Inventori & Stok Opname", "path": "/inventory", "icon": "PackageSearch", "roles": ["super_admin", "admin_keuangan", "kasir"]},
+          {"label": "Katering Internal", "path": "/katering", "icon": "Utensils", "roles": ["super_admin", "admin_keuangan", "admin_katering"]}
+        ]
+      },
+      {
+        "group": "Pembiayaan & Aset",
+        "items": [
+          {"label": "Pembiayaan Barang", "path": "/finance", "icon": "CreditCard", "roles": ["super_admin", "admin_keuangan", "admin_finance", "pegawai"]},
+          {"label": "Aset Tetap & Depresiasi", "path": "/assets", "icon": "Building2", "roles": ["super_admin", "admin_keuangan"]}
+        ]
+      },
+      {
+        "group": "Akuntansi & Integrasi",
+        "items": [
+          {"label": "Laporan Keuangan", "path": "/accounting", "icon": "FileSpreadsheet", "roles": ["super_admin", "admin_keuangan"]},
+          {"label": "Sinkronisasi HRMS", "path": "/hrms-sync", "icon": "RefreshCw", "roles": ["super_admin", "admin_keuangan", "admin_finance"]},
+          {"label": "Loyalitas & Poin", "path": "/loyalty", "icon": "Award", "roles": ["all"]},
+          {"label": "Pengaturan Sistem", "path": "/settings", "icon": "Settings", "roles": ["super_admin"]}
+        ]
+      }
+    ]
+  },
+  "component_guidelines": {
+    "pos_module": {
+      "thermal_receipt": "Support 58mm and 80mm preview formats with auto-printable receipt template, store header 'THI Mart - YPI Tunas Harapan Ilahi', cashier name, barcode / QRIS code, and points earned",
+      "payment_methods": ["Tunai (Cash)", "QRIS / Transfer Bank", "Potong Gaji Pegawai (Payroll)", "Poin Loyalitas (Loyalty Points)"]
+    },
+    "katering_module": {
+      "features": ["Daily meal matrix for Siswa & Pegawai", "Bulk dietary/menu planner", "Monthly billing generator per parent/employee", "Kitchen distribution packing list"]
+    },
+    "finance_module": {
+      "features": ["Application form with tenor (3, 6, 12, 24 months)", "Flat/Effective interest rate calculation with Islamic Akad Murabahah note", "Automated amortization table generator", "Approval chain (Admin -> Head of Finance)", "HRMS deduction payload preview"]
+    },
+    "accounting_module": {
+      "features": ["Laba Rugi (Income Statement) with HPP, Gross Profit, Operating Expenses, Net Profit per unit & consolidated", "Neraca (Balance Sheet) showing Assets = Liabilities + Equity", "Cash Book (Buku Kas & Bank)", "Instant export to Excel (.xlsx) and clean PDF view"]
+    }
+  },
+  "image_urls": {
+    "foundation_logo_placeholder": "https://images.unsplash.com/photo-1541829070764-84a7d30dd3f3?auto=format&fit=crop&w=400&q=80",
+    "retail_grocery": "https://images.unsplash.com/photo-1578916171728-46686eac8d58?auto=format&fit=crop&w=600&q=80",
+    "catering_food": "https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=600&q=80",
+    "avatar_placeholder": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80"
+  },
+  "motion_and_interactions": {
+    "sidebar_transition": "transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1)",
+    "modal_and_sheets": "Use motion.div scale/opacity entrance with spring damping 25",
+    "table_row_hover": "hover:bg-emerald-50/50 transition-colors duration-150",
+    "pos_item_click": "active:scale-95 transition-transform duration-100 ease-out"
+  },
+  "accessibility": {
+    "testing_attributes": "All interactive inputs, buttons, navigation links, filters, and modals MUST contain explicit data-testid attributes (e.g. data-testid=\"pos-search-input\", data-testid=\"btn-checkout\", data-testid=\"tab-laba-rugi\")",
+    "contrast_guarantee": "Text against primary emerald (#005929) is pure white (#FFFFFF) yielding 8.2:1 contrast ratio. Subdued text on page is #475569 against #F8FAFC yielding 6.8:1 contrast ratio."
+  },
+  "instructions_to_main_agent": [
+    "Build the complete Indonesian Mini ERP system for YPI Tunas Harapan Ilahi with full CRUD and high-fidelity mock data for all 6 roles.",
+    "Implement the role-switcher in the top header so evaluators can instantly test the experience as Super Admin, Admin Keuangan, Kasir, Admin Katering, Admin Finance, or Pegawai.",
+    "Ensure the POS module has realistic quick-add barcode/item search, member phone lookup, discount, thermal receipt print modal (58mm/80mm toggle), and payment options.",
+    "Implement comprehensive accounting reports (Laba Rugi & Neraca) with accurate Rupiah calculations, unit filtering (THI Mart, Katering, Konsolidasi), and functional Excel/PDF export buttons using backend openpyxl/reportlab endpoints or clean client exports.",
+    "Include HRMS sync simulation with log history, trigger sync button, retry mechanism, and monthly employee payroll deduction breakdown.",
+    "Preserve all responsive design rules for seamless usage on desktop, tablet, and mobile POS terminals."
+  ]
+}

@@ -1,0 +1,215 @@
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
+
+from lib.auth import Principal, require, require_any
+from lib.common import new_id, now, now_iso, today
+from lib.db import db
+from lib.hrms import create_deduction, get_settings, remaining_limit
+from lib.ledger import C, D, post
+from lib.receipt_mail import queue_receipt, resend_suffix, send_receipt
+from models.schemas import (OpnameIn, Product, ProductIn, RecapRow, Sale, SaleIn, StockMove, StockMoveIn)
+
+router = APIRouter()
+
+
+@router.get("/products", response_model=list[Product])
+async def list_products(p: Principal = Depends(require_any("mart.read", "inventory.read"))):
+    return await db.products.find({}, {"_id": 0}).sort("nama", 1).to_list(2000)
+
+
+@router.post("/products", response_model=Product)
+async def create_product(body: ProductIn, p: Principal = Depends(require("inventory.write"))):
+    if await db.products.find_one({"kode": body.kode}):
+        raise HTTPException(409, "Kode/barcode sudah dipakai")
+    doc = {**body.model_dump(), "id": new_id(), "stok": 0}
+    await db.products.insert_one(dict(doc))
+    return doc
+
+
+@router.put("/products/{pid}", response_model=Product)
+async def update_product(pid: str, body: ProductIn, p: Principal = Depends(require("inventory.write"))):
+    res = await db.products.find_one_and_update({"id": pid}, {"$set": body.model_dump()}, projection={"_id": 0}, return_document=True)
+    if not res:
+        raise HTTPException(404, "Produk tidak ditemukan")
+    return res
+
+
+async def stock_move(body: StockMoveIn, tanggal: str | None = None) -> dict:
+    prod = await db.products.find_one({"id": body.product_id}, {"_id": 0})
+    if not prod:
+        raise HTTPException(404, "Produk tidak ditemukan")
+    tanggal = tanggal or today()
+    harga = body.harga if body.tipe == "MASUK" and body.harga is not None else prod["harga_beli"]
+    nilai = round(harga * body.qty, 2)
+    mid = new_id()
+    if body.tipe == "MASUK":
+        new_stok = prod["stok"] + body.qty
+        avg = round((prod["stok"] * prod["harga_beli"] + nilai) / new_stok, 2) if new_stok else harga
+        await db.products.update_one({"id": prod["id"]}, {"$set": {"stok": new_stok, "harga_beli": avg}})
+        kredit = {"HUTANG": "2101", "TRANSFER": "1102"}.get(body.bayar, "1101")
+        await post(tanggal, "MART", f"BELI-{mid[:8]}", f"Pembelian {prod['nama']} ({body.supplier or '-'})",
+                   [D("1301", nilai), C(kredit, nilai, body.supplier or None, body.supplier or None)])
+    else:
+        if body.qty > prod["stok"]:
+            raise HTTPException(400, "Stok tidak mencukupi")
+        await db.products.update_one({"id": prod["id"]}, {"$inc": {"stok": -body.qty}})
+        await post(tanggal, "MART", f"KELUAR-{mid[:8]}", f"Stok keluar {prod['nama']}: {body.keterangan}",
+                   [D("5101", nilai), C("1301", nilai)])
+    doc = {"id": mid, "product_id": prod["id"], "product_nama": prod["nama"], "tipe": body.tipe, "qty": body.qty,
+           "harga": harga, "nilai": nilai, "supplier": body.supplier, "bayar": body.bayar if body.tipe == "MASUK" else "",
+           "lunas": not (body.tipe == "MASUK" and body.bayar == "HUTANG"), "tanggal": tanggal, "keterangan": body.keterangan}
+    await db.stock_moves.insert_one(dict(doc))
+    return doc
+
+
+@router.post("/stock-moves", response_model=StockMove)
+async def create_stock_move(body: StockMoveIn, p: Principal = Depends(require("inventory.write"))):
+    return await stock_move(body)
+
+
+@router.get("/stock-moves", response_model=list[StockMove])
+async def list_stock_moves(p: Principal = Depends(require("inventory.read"))):
+    return await db.stock_moves.find({}, {"_id": 0}).sort([("tanggal", -1), ("_id", -1)]).to_list(300)
+
+
+@router.post("/stock-moves/{mid}/pay", response_model=StockMove)
+async def pay_supplier(mid: str, p: Principal = Depends(require("accounting.write"))):
+    m = await db.stock_moves.find_one({"id": mid}, {"_id": 0})
+    if not m or m["lunas"]:
+        raise HTTPException(404, "Hutang tidak ditemukan / sudah lunas")
+    await post(today(), "MART", f"BAYAR-{mid[:8]}", f"Pelunasan hutang supplier {m['supplier']}",
+               [D("2101", m["nilai"], m["supplier"], m["supplier"]), C("1102", m["nilai"])])
+    await db.stock_moves.update_one({"id": mid}, {"$set": {"lunas": True}})
+    return {**m, "lunas": True}
+
+
+@router.post("/stock-opname", response_model=list[StockMove])
+async def stock_opname(body: OpnameIn, p: Principal = Depends(require("inventory.write"))):
+    out = []
+    for it in body.items:
+        prod = await db.products.find_one({"id": it.product_id}, {"_id": 0})
+        if not prod or prod["stok"] == it.stok_fisik:
+            continue
+        diff = it.stok_fisik - prod["stok"]
+        nilai = round(abs(diff) * prod["harga_beli"], 2)
+        lines = [D("5101", nilai), C("1301", nilai)] if diff < 0 else [D("1301", nilai), C("5101", nilai)]
+        mid = new_id()
+        await post(today(), "MART", f"OPNAME-{mid[:8]}", f"Selisih opname {prod['nama']} ({diff:+d})", lines)
+        await db.products.update_one({"id": prod["id"]}, {"$set": {"stok": it.stok_fisik}})
+        doc = {"id": mid, "product_id": prod["id"], "product_nama": prod["nama"], "tipe": "OPNAME", "qty": diff,
+               "harga": prod["harga_beli"], "nilai": nilai, "supplier": "", "bayar": "", "lunas": True,
+               "tanggal": today(), "keterangan": body.keterangan}
+        await db.stock_moves.insert_one(dict(doc))
+        out.append(doc)
+    return out
+
+
+async def create_sale(body: SaleIn, kasir: str, ts=None, send: bool = True) -> dict:
+    ts = ts or now()
+    tanggal = ts.strftime("%Y-%m-%d")
+    settings = await get_settings()
+    emp = None
+    if body.nip:
+        emp = await db.employees.find_one({"nip": body.nip, "status_aktif": True}, {"_id": 0})
+        if not emp:
+            raise HTTPException(404, "Member pegawai tidak ditemukan / tidak aktif")
+    if body.metode == "POTONG_GAJI" and not emp:
+        raise HTTPException(400, "Metode Potong Gaji wajib memilih Member Pegawai")
+    items, subtotal, hpp = [], 0.0, 0.0
+    for it in body.items:
+        prod = await db.products.find_one({"id": it.product_id}, {"_id": 0})
+        if not prod:
+            raise HTTPException(404, "Produk tidak ditemukan")
+        if it.qty > prod["stok"]:
+            raise HTTPException(400, f"Stok {prod['nama']} tidak mencukupi (sisa {prod['stok']})")
+        st = prod["harga_jual"] * it.qty
+        subtotal += st
+        hpp += prod["harga_beli"] * it.qty
+        items.append({"product_id": prod["id"], "kode": prod["kode"], "nama": prod["nama"], "qty": it.qty,
+                      "harga": prod["harga_jual"], "hpp": prod["harga_beli"], "subtotal": st})
+    diskon_member = round(subtotal * settings["diskon_member_persen"] / 100) if emp else 0
+    poin_dipakai = 0
+    if body.poin_dipakai and emp:
+        poin_dipakai = min(body.poin_dipakai, emp.get("poin", 0), int((subtotal - diskon_member) // settings["nilai_poin"]))
+    diskon_poin = poin_dipakai * settings["nilai_poin"]
+    total = round(subtotal - diskon_member - diskon_poin, 2)
+    if body.metode == "POTONG_GAJI" and send:
+        sisa = await remaining_limit(emp["nip"])
+        if total > sisa:
+            raise HTTPException(400, f"Sisa limit potong gaji tidak cukup (sisa Rp {sisa:,.0f})".replace(",", "."))
+    bayar = body.bayar if body.metode == "TUNAI" and body.bayar else total
+    if body.metode == "TUNAI" and bayar < total:
+        raise HTTPException(400, "Uang dibayar kurang dari total")
+    no = await next_no_sale(tanggal)
+    poin_didapat = int(total // settings["poin_per_rupiah"]) if emp else 0
+    qris = await db.cash_accounts.find_one({"tipe": "QRIS", "aktif": True}, sort=[("kode", 1)])
+    debit_acc = {"TUNAI": "1101", "QRIS": qris["kode"] if qris else "1102", "POTONG_GAJI": "1201"}[body.metode]
+    party = (emp["nip"], emp["nama"]) if body.metode == "POTONG_GAJI" else (None, None)
+    for it in items:
+        await db.products.update_one({"id": it["product_id"]}, {"$inc": {"stok": -it["qty"]}})
+    await post(tanggal, "MART", no, f"Penjualan {no}", [D(debit_acc, total, *party), C("4101", total),
+                                                        D("5101", round(hpp, 2)), C("1301", round(hpp, 2))])
+    if emp and (poin_didapat or poin_dipakai):
+        await db.employees.update_one({"nip": emp["nip"]}, {"$inc": {"poin": poin_didapat - poin_dipakai}})
+        await db.point_logs.insert_one({"id": new_id(), "nip": emp["nip"], "tanggal": tanggal, "ref": no,
+                                        "masuk": poin_didapat, "keluar": poin_dipakai})
+    hour = ts.hour
+    doc = {"id": new_id(), "no_invoice": no, "tanggal": tanggal, "waktu": ts.strftime("%H:%M"), "items": items,
+           "subtotal": subtotal, "diskon_member": diskon_member, "diskon_poin": diskon_poin, "total": total,
+           "bayar": bayar, "kembalian": round(bayar - total, 2), "metode": body.metode,
+           "nip": emp["nip"] if emp else None, "nama_member": emp["nama"] if emp else None, "kasir": kasir,
+           "shift": "Pagi" if hour < 13 else "Siang", "poin_didapat": poin_didapat, "poin_dipakai": poin_dipakai,
+           "sync_status": None, "created_at": ts.isoformat(timespec="seconds")}
+    if body.metode == "POTONG_GAJI":
+        log = await create_deduction(idempotency_key=f"MART-{no}", nip=emp["nip"], nama=emp["nama"], sumber="THI_MART",
+                                     referensi=no, nominal=total, keterangan=f"Belanja THI Mart {no}",
+                                     periode=ts.strftime("%Y-%m"), timestamp=ts.isoformat(timespec="seconds"), send=send)
+        doc["sync_status"] = log["status"]
+    await db.sales.insert_one(dict(doc))
+    return doc
+
+
+async def next_no_sale(tanggal: str) -> str:
+    from lib.common import next_no
+    return await next_no("TM", tanggal)
+
+
+@router.post("/sales", response_model=Sale)
+async def post_sale(body: SaleIn, bg: BackgroundTasks, p: Principal = Depends(require("mart.sell"))):
+    doc = await create_sale(body, p.name or p.email)
+    if doc.get("nip"):  # member: struk dikirim ke email HRMS, tidak dicetak
+        doc = await queue_receipt(doc)
+        if doc["email_status"] == "MENGIRIM":
+            bg.add_task(send_receipt, doc["id"])
+    return doc
+
+
+@router.post("/sales/{sid}/email", response_model=Sale)
+async def resend_receipt(sid: str, p: Principal = Depends(require("mart.sell"))):
+    s = await db.sales.find_one({"id": sid}, {"_id": 0})
+    if not s:
+        raise HTTPException(404, "Transaksi tidak ditemukan")
+    if not s.get("nip"):
+        raise HTTPException(400, "Transaksi non-member tidak memiliki email")
+    await send_receipt(sid, resend_suffix())
+    return await db.sales.find_one({"id": sid}, {"_id": 0})
+
+
+@router.get("/sales", response_model=list[Sale])
+async def list_sales(tanggal: str | None = None, p: Principal = Depends(require("mart.read"))):
+    q = {"tanggal": tanggal} if tanggal else {}
+    return await db.sales.find(q, {"_id": 0}).sort("created_at", -1).to_list(300)
+
+
+@router.get("/sales/recap", response_model=list[RecapRow])
+async def sales_recap(tanggal: str | None = None, p: Principal = Depends(require("mart.read"))):
+    rows = []
+    async for r in db.sales.aggregate([
+        {"$match": {"tanggal": tanggal or today()}},
+        {"$group": {"_id": {"shift": "$shift", "kasir": "$kasir", "metode": "$metode"}, "n": {"$sum": 1}, "t": {"$sum": "$total"}}},
+        {"$sort": {"_id.shift": 1, "_id.kasir": 1}},
+    ]):
+        rows.append({**r["_id"], "transaksi": r["n"], "total": r["t"]})
+    return rows
+
+
+_ = now_iso
