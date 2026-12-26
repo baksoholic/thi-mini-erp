@@ -4,8 +4,8 @@ from lib.auth import Principal, get_principal, require, require_any
 from lib.common import add_months, new_id, next_no, periode_now, today
 from lib.db import db
 from lib.hrms import create_deduction, push_log
-from lib.ledger import C, D, post
-from models.schemas import Financing, FinancingIn, ProcessResult
+from lib.ledger import C, D, cash_codes, post
+from models.schemas import ApproveFinancingIn, Financing, FinancingIn, ProcessResult
 
 router = APIRouter()
 
@@ -31,10 +31,15 @@ async def create_financing(body: FinancingIn, nip: str, tanggal: str | None = No
     return doc
 
 
-async def approve(fid: str, tanggal: str | None = None) -> dict:
+async def approve(fid: str, tanggal: str | None = None, akun_pencairan: str = "1102", akun_dp: str = "1101") -> dict:
     f = await db.financings.find_one({"id": fid}, {"_id": 0})
     if not f or f["status"] != "Pengajuan":
         raise HTTPException(400, "Hanya pengajuan berstatus 'Pengajuan' yang dapat disetujui")
+    codes = await cash_codes()
+    if akun_pencairan not in codes:
+        raise HTTPException(400, "Rekening pencairan/pembelian tidak dikenal")
+    if f.get("dp", 0) > 0 and akun_dp not in codes:
+        raise HTTPException(400, "Rekening penerimaan DP tidak dikenal")
     tanggal = tanggal or today()
     y, m = int(tanggal[:4]), int(tanggal[5:7])
     margin_part = round(f["margin_rp"] / f["tenor"], 2)
@@ -45,12 +50,16 @@ async def approve(fid: str, tanggal: str | None = None) -> dict:
         acc += nominal
         schedule.append({"ke": i, "jatuh_tempo": f"{yy:04d}-{mm:02d}-25", "nominal": nominal,
                          "margin_part": margin_part, "status": "BELUM", "log_id": None})
-    # Murabahah: buy goods (bank), DP in cash, receivable for the rest, margin deferred and recognised per installment.
+    # Murabahah: buy goods (chosen account), DP received (chosen account), receivable for the rest, margin deferred.
     await post(tanggal, "FINANCE", f["no"], f"Pencairan pembiayaan {f['barang']} - {f['nama']}", [
-        D("1203", f["pokok_dibiayai"], f["nip"], f["nama"]), D("1101", f["dp"]), C("1102", f["harga_pokok"]),
+        D("1203", f["pokok_dibiayai"], f["nip"], f["nama"]), D(akun_dp, f["dp"]), C(akun_pencairan, f["harga_pokok"]),
         C("2201", f["margin_rp"]),
     ])
-    await db.financings.update_one({"id": fid}, {"$set": {"status": "Disetujui", "tanggal_disetujui": tanggal, "schedule": schedule}})
+    await db.financings.update_one(
+        {"id": fid},
+        {"$set": {"status": "Disetujui", "tanggal_disetujui": tanggal, "schedule": schedule,
+                  "akun_pencairan": akun_pencairan, "akun_dp": akun_dp if f.get("dp", 0) > 0 else None}},
+    )
     return {**f, "status": "Disetujui", "tanggal_disetujui": tanggal, "schedule": schedule}
 
 
@@ -114,8 +123,9 @@ async def post_financing(body: FinancingIn, p: Principal = Depends(require_any("
 
 
 @router.post("/financings/{fid}/approve", response_model=Financing)
-async def approve_financing(fid: str, p: Principal = Depends(require("finance.approve"))):
-    return await approve(fid)
+async def approve_financing(fid: str, body: ApproveFinancingIn | None = None, p: Principal = Depends(require("finance.approve"))):
+    b = body or ApproveFinancingIn()
+    return await approve(fid, akun_pencairan=b.akun_pencairan, akun_dp=b.akun_dp)
 
 
 @router.post("/financings/{fid}/reject", response_model=Financing)

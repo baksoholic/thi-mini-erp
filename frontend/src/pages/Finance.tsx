@@ -7,11 +7,12 @@ import { queryClient } from "@/lib/queryClient";
 import { can, useMe } from "@/lib/auth";
 import type { Employee, Financing, ProcessResult } from "@/lib/types";
 import { errMsg, rp, tgl } from "@/lib/format";
-import { Kpi, Loading, Money, PageHeader, Panel, StatusBadge } from "@/components/kit";
+import { Field, Kpi, Loading, Money, PageHeader, Panel, StatusBadge } from "@/components/kit";
+import { AccountSelect } from "@/components/AccountSelect";
 import { FinancingForm } from "@/components/FinancingForm";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const refresh = () => ["financings", "payroll-logs", "dashboard"].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
 
@@ -38,9 +39,18 @@ export default function Finance() {
   const { data: employees = [] } = useQuery({ queryKey: ["employees"], queryFn: () => apiGet<Employee[]>("/employees") });
   const [open, setOpen] = useState(false);
   const [detail, setDetail] = useState<Financing | null>(null);
+  const [approveTarget, setApproveTarget] = useState<Financing | null>(null);
+  const [akunPencairan, setAkunPencairan] = useState("1102");
+  const [akunDp, setAkunDp] = useState("1101");
   const act = useMutation({
-    mutationFn: ({ id, a }: { id: string; a: "approve" | "reject" }) => apiPost<Financing>(`/financings/${id}/${a}`),
-    onSuccess: (f) => { refresh(); toast.success(f.status === "Disetujui" ? `Disetujui — jadwal ${f.tenor} angsuran dibuat` : "Pengajuan ditolak"); if (f.status === "Disetujui") setDetail(f); },
+    mutationFn: ({ id, a, body }: { id: string; a: "approve" | "reject"; body?: { akun_pencairan: string; akun_dp: string } }) =>
+      apiPost<Financing>(`/financings/${id}/${a}`, body),
+    onSuccess: (f) => {
+      refresh();
+      setApproveTarget(null);
+      toast.success(f.status === "Disetujui" ? `Disetujui — jadwal ${f.tenor} angsuran dibuat` : "Pengajuan ditolak");
+      if (f.status === "Disetujui") setDetail(f);
+    },
     onError: (e) => toast.error(errMsg(e)),
   });
   const proc = useMutation({
@@ -89,7 +99,7 @@ export default function Finance() {
                   <TableCell className="whitespace-nowrap">
                     {f.status === "Pengajuan" && can(me, "finance.approve") ? (
                       <>
-                        <Button size="xs" onClick={() => act.mutate({ id: f.id, a: "approve" })} data-testid={`fin-approve-${f.no}`}><Check /> Setujui</Button>
+                        <Button size="xs" onClick={() => { setApproveTarget(f); setAkunPencairan("1102"); setAkunDp("1101"); }} data-testid={`fin-approve-${f.no}`}><Check /> Setujui</Button>
                         <Button size="xs" variant="ghost" className="ml-1 text-red-600" onClick={() => act.mutate({ id: f.id, a: "reject" })} data-testid={`fin-reject-${f.no}`}><X /></Button>
                       </>
                     ) : f.schedule.length > 0 && <Button size="xs" variant="outline" onClick={() => setDetail(f)} data-testid={`fin-detail-${f.no}`}>Jadwal</Button>}
@@ -104,6 +114,42 @@ export default function Finance() {
         <DialogContent className="sm:max-w-3xl" data-testid="fin-dialog">
           <DialogHeader><DialogTitle>Pengajuan Pembiayaan Barang</DialogTitle></DialogHeader>
           <FinancingForm employees={employees} onDone={() => setOpen(false)} />
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!approveTarget} onOpenChange={(o) => !o && setApproveTarget(null)}>
+        <DialogContent className="sm:max-w-md" data-testid="fin-approve-dialog">
+          <DialogHeader><DialogTitle>Setujui Pembiayaan {approveTarget?.no}</DialogTitle></DialogHeader>
+          {approveTarget && (
+            <div className="space-y-4">
+              <div className="rounded-xl bg-emerald-subtle p-3 text-xs text-emerald-900">
+                <div className="font-semibold text-sm">{approveTarget.barang} — {approveTarget.nama}</div>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <div>Harga Pokok<div className="num font-semibold">{rp(approveTarget.harga_pokok)}</div></div>
+                  <div>DP (Uang Muka)<div className="num font-semibold">{rp(approveTarget.dp)}</div></div>
+                  <div>Margin<div className="num font-semibold">{rp(approveTarget.margin_rp)}</div></div>
+                  <div>Pokok Dibiayai<div className="num font-semibold">{rp(approveTarget.pokok_dibiayai)}</div></div>
+                </div>
+              </div>
+              <Field label="Rekening Pembelian / Pencairan Barang">
+                <AccountSelect testid="fin-approve-pencairan-select" value={akunPencairan} onChange={setAkunPencairan} />
+              </Field>
+              {approveTarget.dp > 0 && (
+                <Field label="Rekening Penerimaan DP (Uang Muka)">
+                  <AccountSelect testid="fin-approve-dp-select" value={akunDp} onChange={setAkunDp} />
+                </Field>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setApproveTarget(null)}>Batal</Button>
+            <Button
+              disabled={!approveTarget || act.isPending}
+              onClick={() => approveTarget && act.mutate({ id: approveTarget.id, a: "approve", body: { akun_pencairan: akunPencairan, akun_dp: akunDp } })}
+              data-testid="fin-approve-confirm"
+            >
+              {act.isPending ? "Memproses…" : "Setujui & Cairkan"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
       <Dialog open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>

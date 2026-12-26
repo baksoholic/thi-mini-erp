@@ -416,6 +416,11 @@ class ProcessResult(M):
     total_nominal: float
 
 
+class ApproveFinancingIn(M):
+    akun_pencairan: str = "1102"
+    akun_dp: str = "1101"
+
+
 # ---------- Assets ----------
 class AssetIn(M):
     kode: str
