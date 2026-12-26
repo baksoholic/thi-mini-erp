@@ -10,7 +10,7 @@ from lib.auth import PERMS, ROLE_LABEL, ROLES, Principal, get_principal, require
 from lib.common import periode_now, today
 from lib.db import db
 from lib.hrms import get_settings
-from models.schemas import LoginIn, RegisterIn, TodayOut, UserAdmin, UserOut, UserPatch, ViewAsIn
+from models.schemas import LoginIn, RegisterIn, TodayOut, UserAdmin, UserCreate, UserOut, UserPasswordReset, UserPatch, ViewAsIn
 
 router = APIRouter()
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
@@ -155,6 +155,54 @@ async def get_principal_by_id(user_id: str, p: Principal) -> Principal:
 @router.get("/users", response_model=list[UserAdmin])
 async def list_users(p: Principal = Depends(require("users.manage"))):
     return await db.users.find({}, {"_id": 0, "password_hash": 0}).sort("created_at", -1).to_list(500)
+
+
+@router.post("/users", response_model=UserAdmin)
+async def create_user(body: UserCreate, p: Principal = Depends(require("users.manage"))):
+    email = body.email.lower().strip()
+    if await db.users.find_one({"email": email}, {"_id": 0}):
+        raise HTTPException(409, "Email sudah terdaftar")
+    if body.role not in ROLES:
+        raise HTTPException(422, "Role tidak dikenal")
+    if body.nip and not await db.employees.find_one({"nip": body.nip}):
+        raise HTTPException(404, "NIP tidak ditemukan")
+    doc = {
+        "user_id": f"user_{uuid.uuid4().hex[:12]}",
+        "email": email,
+        "name": body.name.strip(),
+        "password_hash": pwd_context.hash(body.password),
+        "picture": None,
+        "role": body.role,
+        "nip": body.nip or None,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    await db.users.insert_one(dict(doc))
+    doc.pop("password_hash", None)
+    return doc
+
+
+@router.patch("/users/{user_id}/password")
+async def reset_user_password(user_id: str, body: UserPasswordReset, p: Principal = Depends(require("users.manage"))):
+    res = await db.users.find_one_and_update(
+        {"user_id": user_id},
+        {"$set": {"password_hash": pwd_context.hash(body.password)}},
+        projection={"_id": 0, "user_id": 1},
+        return_document=True,
+    )
+    if not res:
+        raise HTTPException(404, "Pengguna tidak ditemukan")
+    return {"ok": True}
+
+
+@router.delete("/users/{user_id}")
+async def delete_user(user_id: str, p: Principal = Depends(require("users.manage"))):
+    if user_id == p.user_id:
+        raise HTTPException(400, "Tidak dapat menghapus akun sendiri")
+    res = await db.users.delete_one({"user_id": user_id})
+    if not res.deleted_count:
+        raise HTTPException(404, "Pengguna tidak ditemukan")
+    await db.user_sessions.delete_many({"user_id": user_id})
+    return {"ok": True}
 
 
 @router.patch("/users/{user_id}", response_model=UserAdmin)

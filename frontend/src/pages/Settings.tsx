@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Mail, PlugZap, Save } from "lucide-react";
-import { apiGet, apiPatch, apiPost, apiPut } from "@/lib/api";
+import { KeyRound, Mail, PlugZap, Plus, Save, Trash2 } from "lucide-react";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { useMe } from "@/lib/auth";
 import type { DailySummary, Employee, SendResult, SettingsOut, TestConn, UserAdmin } from "@/lib/types";
@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 function HrmsForm({ s }: { s: SettingsOut }) {
@@ -109,15 +110,63 @@ function Users() {
   const { data: me } = useMe();
   const { data: users = [] } = useQuery({ queryKey: ["users"], queryFn: () => apiGet<UserAdmin[]>("/users") });
   const { data: employees = [] } = useQuery({ queryKey: ["employees"], queryFn: () => apiGet<Employee[]>("/employees") });
+  const emptyForm = { name: "", email: "", password: "", role: "kasir", nip: "NONE" };
+  const [addOpen, setAddOpen] = useState(false);
+  const [form, setForm] = useState(emptyForm);
+  const [resetUser, setResetUser] = useState<UserAdmin | null>(null);
+  const [newPassword, setNewPassword] = useState("");
   const patch = useMutation({
     mutationFn: ({ u, role, nip }: { u: UserAdmin; role: string; nip: string | null }) => apiPatch<UserAdmin>(`/users/${u.user_id}`, { role, nip }),
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["users"] }); toast.success("Role diperbarui"); },
     onError: (e) => toast.error(errMsg(e)),
   });
+  const create = useMutation({
+    mutationFn: () => apiPost<UserAdmin>("/users", {
+      name: form.name.trim(),
+      email: form.email.trim(),
+      password: form.password,
+      role: form.role,
+      nip: form.nip === "NONE" ? null : form.nip,
+    }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["users"] });
+      setAddOpen(false);
+      setForm(emptyForm);
+      toast.success("Pengguna baru ditambahkan");
+    },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  const resetPwd = useMutation({
+    mutationFn: () => apiPatch(`/users/${resetUser?.user_id}/password`, { password: newPassword }),
+    onSuccess: () => {
+      setResetUser(null);
+      setNewPassword("");
+      toast.success("Kata sandi pengguna diperbarui");
+    },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  const del = useMutation({
+    mutationFn: (id: string) => apiDelete(`/users/${id}`),
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["users"] }); toast.success("Pengguna dihapus"); },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  const nipOptions: [string, string][] = [
+    ["NONE", "— tidak ditautkan —"],
+    ...employees.map((e) => [e.nip, `${e.nama} (${e.nip})`] as [string, string]),
+  ];
   return (
-    <Panel title="Pengguna & Role Akses (RBAC)" className="mt-5" testid="users-panel">
+    <Panel
+      title="Pengguna & Role Akses (RBAC)"
+      className="mt-5"
+      testid="users-panel"
+      action={
+        <Button size="sm" onClick={() => setAddOpen(true)} data-testid="user-add-button">
+          <Plus className="size-4" /> Tambah Pengguna
+        </Button>
+      }
+    >
       <Table>
-        <TableHeader><TableRow><TableHead>Pengguna</TableHead><TableHead className="w-[260px]">Role</TableHead><TableHead className="w-[280px]">Tautan Pegawai (NIP)</TableHead></TableRow></TableHeader>
+        <TableHeader><TableRow><TableHead>Pengguna</TableHead><TableHead className="w-[240px]">Role</TableHead><TableHead className="w-[260px]">Tautan Pegawai (NIP)</TableHead><TableHead className="w-[90px]" /></TableRow></TableHeader>
         <TableBody>
           {users.map((u) => (
             <TableRow key={u.user_id} data-testid={`user-row-${u.email}`}>
@@ -128,15 +177,59 @@ function Users() {
               </TableCell>
               <TableCell>
                 {u.user_id !== me?.user_id && (
-                  <SimpleSelect testid={`user-nip-${u.user_id}`} className="h-8" value={u.nip ?? "NONE"} onChange={(v) => patch.mutate({ u, role: u.role, nip: v === "NONE" ? null : v })}
-                    options={[["NONE", "— tidak ditautkan —"], ...employees.map((e) => [e.nip, `${e.nama} (${e.nip})`] as [string, string])]} />
+                  <SimpleSelect testid={`user-nip-${u.user_id}`} className="h-8" value={u.nip ?? "NONE"} onChange={(v) => patch.mutate({ u, role: u.role, nip: v === "NONE" ? null : v })} options={nipOptions} />
+                )}
+              </TableCell>
+              <TableCell className="whitespace-nowrap text-right">
+                {u.user_id !== me?.user_id && (
+                  <>
+                    <Button size="icon-xs" variant="ghost" title="Reset kata sandi" onClick={() => { setResetUser(u); setNewPassword(""); }} data-testid={`user-reset-${u.user_id}`}><KeyRound /></Button>
+                    <Button size="icon-xs" variant="ghost" className="text-red-600 hover:text-red-700" title="Hapus pengguna" onClick={() => { if (window.confirm(`Hapus pengguna ${u.email}?`)) del.mutate(u.user_id); }} data-testid={`user-delete-${u.user_id}`}><Trash2 /></Button>
+                  </>
                 )}
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
-      <p className="mt-3 text-xs text-slate-500">Pengguna baru login dengan Google. Email yang cocok dengan data HRMS otomatis menjadi Pegawai (Member); lainnya berstatus "Menunggu Persetujuan" sampai diberi role.</p>
+      <p className="mt-3 text-xs text-slate-500">Akun admin/staf dibuat oleh Super Admin di sini. Pegawai juga dapat mendaftar sendiri melalui blanja.thi.web.id; email yang cocok dengan data HRMS otomatis berstatus Pegawai (Member).</p>
+
+      <Dialog open={addOpen} onOpenChange={(o) => { setAddOpen(o); if (!o) setForm(emptyForm); }}>
+        <DialogContent data-testid="user-add-dialog">
+          <DialogHeader><DialogTitle>Tambah Pengguna Baru</DialogTitle></DialogHeader>
+          <div className="grid gap-3">
+            <Field label="Nama Lengkap"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Nama lengkap" data-testid="user-new-name" /></Field>
+            <Field label="Email"><Input type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="nama@thi.sch.id" data-testid="user-new-email" /></Field>
+            <Field label="Kata Sandi (min. 6 karakter)"><Input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="••••••" data-testid="user-new-password" /></Field>
+            <Field label="Role"><SimpleSelect testid="user-new-role" value={form.role} onChange={(v) => setForm({ ...form, role: v })} options={Object.entries(ROLE_OPTIONS)} /></Field>
+            <Field label="Tautan Pegawai (opsional)"><SimpleSelect testid="user-new-nip" value={form.nip} onChange={(v) => setForm({ ...form, nip: v })} options={nipOptions} /></Field>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAddOpen(false)}>Batal</Button>
+            <Button onClick={() => create.mutate()} disabled={!form.name.trim() || !form.email.trim() || form.password.length < 6 || create.isPending} data-testid="user-new-save">
+              {create.isPending ? "Menyimpan…" : "Simpan Pengguna"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!resetUser} onOpenChange={(o) => { if (!o) { setResetUser(null); setNewPassword(""); } }}>
+        <DialogContent data-testid="user-reset-dialog">
+          <DialogHeader><DialogTitle>Reset Kata Sandi</DialogTitle></DialogHeader>
+          <div className="grid gap-3">
+            <div className="text-sm text-slate-600">Akun: <span className="font-medium text-slate-900">{resetUser?.email}</span></div>
+            <Field label="Kata Sandi Baru (min. 6 karakter)">
+              <Input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="••••••" data-testid="user-reset-password-input" />
+            </Field>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setResetUser(null)}>Batal</Button>
+            <Button onClick={() => resetPwd.mutate()} disabled={newPassword.length < 6 || resetPwd.isPending} data-testid="user-reset-save">
+              {resetPwd.isPending ? "Menyimpan…" : "Simpan Sandi"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </Panel>
   );
 }

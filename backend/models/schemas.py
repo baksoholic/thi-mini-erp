@@ -60,6 +60,18 @@ class UserPatch(M):
     nip: Optional[str] = None
 
 
+class UserCreate(M):
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=6, max_length=128)
+    role: str = "kasir"
+    nip: Optional[str] = None
+
+
+class UserPasswordReset(M):
+    password: str = Field(min_length=6, max_length=128)
+
+
 # ---------- master ----------
 class Employee(M):
     nip: str
