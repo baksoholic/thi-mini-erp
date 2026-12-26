@@ -36,6 +36,17 @@ async def update_student(sid: str, body: StudentIn, p: Principal = Depends(requi
     return res
 
 
+@router.delete("/students/{sid}")
+async def delete_student(sid: str, p: Principal = Depends(require("katering.write"))):
+    s = await db.students.find_one({"id": sid}, {"_id": 0})
+    if not s:
+        raise HTTPException(404, "Siswa tidak ditemukan")
+    if await db.catering_orders.find_one({"customer_id": sid}):
+        raise HTTPException(400, "Siswa sudah memiliki riwayat pesanan sehingga tidak dapat dihapus")
+    await db.students.delete_one({"id": sid})
+    return {"ok": True}
+
+
 # ---------- packages ----------
 @router.get("/catering/packages", response_model=list[Package])
 async def list_packages(p: Principal = Depends(require_any("katering.read", "portal.use"))):
@@ -55,6 +66,17 @@ async def update_package(pid: str, body: PackageIn, p: Principal = Depends(requi
     if not res:
         raise HTTPException(404, "Paket tidak ditemukan")
     return res
+
+
+@router.delete("/catering/packages/{pid}")
+async def delete_package(pid: str, p: Principal = Depends(require("katering.write"))):
+    pkg = await db.catering_packages.find_one({"id": pid}, {"_id": 0})
+    if not pkg:
+        raise HTTPException(404, "Paket tidak ditemukan")
+    if await db.catering_orders.find_one({"package_id": pid}):
+        raise HTTPException(400, "Paket sudah dipakai di pesanan sehingga tidak dapat dihapus")
+    await db.catering_packages.delete_one({"id": pid})
+    return {"ok": True}
 
 
 # ---------- orders ----------
@@ -237,6 +259,30 @@ async def create_item(body: KitchenItemIn, p: Principal = Depends(require("kater
     return doc
 
 
+@router.put("/kitchen/items/{iid}", response_model=KitchenItem)
+async def update_item(iid: str, body: KitchenItemIn, p: Principal = Depends(require("katering.write"))):
+    res = await db.kitchen_items.find_one_and_update(
+        {"id": iid},
+        {"$set": {"nama": body.nama, "kategori": body.kategori, "satuan": body.satuan}},
+        projection={"_id": 0},
+        return_document=True,
+    )
+    if not res:
+        raise HTTPException(404, "Bahan tidak ditemukan")
+    return res
+
+
+@router.delete("/kitchen/items/{iid}")
+async def delete_item(iid: str, p: Principal = Depends(require("katering.write"))):
+    it = await db.kitchen_items.find_one({"id": iid}, {"_id": 0})
+    if not it:
+        raise HTTPException(404, "Bahan tidak ditemukan")
+    if await db.kitchen_moves.find_one({"item_id": iid}):
+        raise HTTPException(400, "Bahan sudah memiliki riwayat logistik sehingga tidak dapat dihapus")
+    await db.kitchen_items.delete_one({"id": iid})
+    return {"ok": True}
+
+
 async def kitchen_move(body: KitchenMoveIn, tanggal: str | None = None) -> dict:
     it = await db.kitchen_items.find_one({"id": body.item_id}, {"_id": 0})
     if not it:
@@ -259,7 +305,8 @@ async def kitchen_move(body: KitchenMoveIn, tanggal: str | None = None) -> dict:
         nilai = round(harga * body.qty, 2)
         await db.kitchen_items.update_one({"id": it["id"]}, {"$set": {"stok": round(it["stok"] - body.qty, 3)}})
         await post(tanggal, "KATERING", f"PAKAI-{mid[:8]}", f"Pemakaian bahan {it['nama']}", [D("5201", nilai), C("1302", nilai)])
-    doc = {"id": mid, "item_id": it["id"], "item_nama": it["nama"], "tipe": body.tipe, "qty": body.qty, "harga": harga,
+    doc = {"id": mid, "item_id": it["id"], "item_nama": it["nama"], "tipe": body.tipe, "qty": body.qty,
+           "satuan": it.get("satuan", ""), "harga": harga,
            "nilai": nilai, "tanggal": tanggal, "keterangan": body.keterangan}
     await db.kitchen_moves.insert_one(dict(doc))
     return doc

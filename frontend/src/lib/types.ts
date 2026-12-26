@@ -188,6 +188,7 @@ export interface KitchenMove {
   item_nama: string;
   tipe: string;
   qty: number;
+  satuan?: string;
   harga: number;
   nilai: number;
   tanggal: string;
@@ -269,6 +270,7 @@ export interface AssetIn {
   nilai_residu: number;
   kondisi: string;
   sumber: "KAS" | "MODAL";
+  akun_kas?: string;
 }
 export interface Asset extends AssetIn {
   id: string;

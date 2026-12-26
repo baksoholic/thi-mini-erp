@@ -31,9 +31,14 @@ async def list_assets(p: Principal = Depends(require("assets.read"))):
 async def create_asset(body: AssetIn) -> dict:
     if await db.assets.find_one({"kode": body.kode}):
         raise HTTPException(409, "Kode aset sudah dipakai")
+    if body.sumber == "MODAL":
+        credit = "3101"
+    else:
+        if body.akun_kas not in await cash_codes():
+            raise HTTPException(400, "Rekening kas/bank tidak dikenal")
+        credit = body.akun_kas
     doc = {**body.model_dump(), "id": new_id()}
     await db.assets.insert_one(dict(doc))
-    credit = "3101" if body.sumber == "MODAL" else "1102"
     await post(body.tanggal_perolehan, body.unit, f"ASET-{body.kode}", f"Perolehan aset {body.nama}",
                [D("1501", body.harga_perolehan), C(credit, body.harga_perolehan)])
     return _dep(doc, today())

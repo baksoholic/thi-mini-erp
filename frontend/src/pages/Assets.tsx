@@ -8,6 +8,7 @@ import { can, useMe, useToday } from "@/lib/auth";
 import type { Asset, AssetIn, Unit } from "@/lib/types";
 import { errMsg, rp, tgl, UNIT_LABEL, UNIT_OPTIONS } from "@/lib/format";
 import { Field, Kpi, Loading, Money, PageHeader, Panel, SimpleSelect } from "@/components/kit";
+import { AccountSelect } from "@/components/AccountSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -21,7 +22,7 @@ export default function Assets() {
   const { data: assets = [], isLoading } = useQuery({ queryKey: ["assets"], queryFn: () => apiGet<Asset[]>("/assets") });
   const [open, setOpen] = useState(false);
   const [unitF, setUnitF] = useState("ALL");
-  const [f, setF] = useState<AssetIn>({ kode: "", nama: "", unit: "MART", kategori: "", tanggal_perolehan: "", harga_perolehan: 0, umur_bulan: 48, nilai_residu: 0, kondisi: "Baik", sumber: "KAS" });
+  const [f, setF] = useState<AssetIn>({ kode: "", nama: "", unit: "MART", kategori: "", tanggal_perolehan: "", harga_perolehan: 0, umur_bulan: 48, nilai_residu: 0, kondisi: "Baik", sumber: "KAS", akun_kas: "1102" });
   const writable = can(me, "assets.write");
   const refresh = () => ["assets", "dashboard"].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
   const create = useMutation({
@@ -88,6 +89,9 @@ export default function Assets() {
             <Field label="Umur Ekonomis (bulan)"><Input type="number" value={f.umur_bulan} onChange={(e) => setF({ ...f, umur_bulan: Number(e.target.value) })} data-testid="asset-umur-input" /></Field>
             <Field label="Nilai Residu"><Input type="number" value={f.nilai_residu || ""} onChange={(e) => setF({ ...f, nilai_residu: Number(e.target.value) })} data-testid="asset-residu-input" /></Field>
             <Field label="Sumber Dana"><SimpleSelect testid="asset-sumber-select" value={f.sumber} onChange={(v) => setF({ ...f, sumber: v as "KAS" | "MODAL" })} options={[["KAS", "Kas/Bank Unit"], ["MODAL", "Hibah/Modal Yayasan"]]} /></Field>
+            {f.sumber === "KAS" && (
+              <Field label="Rekening Kas / Bank" className="col-span-2"><AccountSelect testid="asset-akun-select" value={f.akun_kas || "1102"} onChange={(v) => setF({ ...f, akun_kas: v })} /></Field>
+            )}
           </div>
           <div className="rounded-lg bg-emerald-subtle p-3 text-xs text-emerald-900">
             Penyusutan garis lurus: {rp(f.umur_bulan ? (f.harga_perolehan - f.nilai_residu) / f.umur_bulan : 0)} / bulan

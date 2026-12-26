@@ -315,6 +315,7 @@ class KitchenMove(M):
     item_nama: str
     tipe: str
     qty: float
+    satuan: str = ""
     harga: float
     nilai: float
     tanggal: str
@@ -415,6 +416,7 @@ class AssetIn(M):
     nilai_residu: float = Field(0, ge=0)
     kondisi: str = "Baik"
     sumber: Literal["KAS", "MODAL"] = "KAS"
+    akun_kas: str = "1102"
 
 
 class Asset(AssetIn):

@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CheckCircle2, FileText, Plus, Send, Truck } from "lucide-react";
-import { apiGet, apiPatch, apiPost } from "@/lib/api";
+import { CheckCircle2, FileText, Pencil, Plus, Send, Trash2, Truck } from "lucide-react";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPut } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { can, useMe, useToday } from "@/lib/auth";
 import type { Employee, Expense, Invoice, KatRekapRow, KitchenItem, KitchenMove, Order, Package, Student, StudentIn } from "@/lib/types";
@@ -166,12 +166,21 @@ function Billing({ writable }: { writable: boolean }) {
 
 function Customers({ writable, employees, students }: { writable: boolean; employees: Employee[]; students: Student[] }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState<StudentIn>({ nis: "", nama: "", unit: "SDIT THI", kelas: "", ortu_nama: "", ortu_hp: "" });
-  const m = useMutation({
-    mutationFn: () => apiPost<Student>("/students", f),
-    onSuccess: () => { refresh("students"); setOpen(false); toast.success("Siswa ditambahkan"); },
+  const [editId, setEditId] = useState<string | null>(null);
+  const emptyS: StudentIn = { nis: "", nama: "", unit: "SDIT THI", kelas: "", ortu_nama: "", ortu_hp: "" };
+  const [f, setF] = useState<StudentIn>(emptyS);
+  const save = useMutation({
+    mutationFn: () => (editId ? apiPut<Student>(`/students/${editId}`, f) : apiPost<Student>("/students", f)),
+    onSuccess: () => { refresh("students"); setOpen(false); setEditId(null); setF(emptyS); toast.success(editId ? "Data siswa diperbarui" : "Siswa ditambahkan"); },
     onError: (e) => toast.error(errMsg(e)),
   });
+  const del = useMutation({
+    mutationFn: (id: string) => apiDelete(`/students/${id}`),
+    onSuccess: () => { refresh("students"); toast.success("Siswa dihapus"); },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  const openNew = () => { setEditId(null); setF(emptyS); setOpen(true); };
+  const openEdit = (s: Student) => { setEditId(s.id); setF({ nis: s.nis, nama: s.nama, unit: s.unit, kelas: s.kelas, ortu_nama: s.ortu_nama, ortu_hp: s.ortu_hp }); setOpen(true); };
   const unitCounts = Object.entries(
     employees.reduce<Record<string, number>>((acc, e) => {
       const u = e.unit_kerja || "Lainnya";
@@ -181,10 +190,23 @@ function Customers({ writable, employees, students }: { writable: boolean; emplo
   ).sort((a, b) => a[0].localeCompare(b[0]));
   return (
     <div className="grid gap-4 xl:grid-cols-2">
-      <Panel title={`Siswa (${students.length})`} action={writable && <Button size="sm" onClick={() => setOpen(true)} data-testid="student-add-button"><Plus className="size-4" /> Siswa</Button>}>
+      <Panel title={`Siswa (${students.length})`} action={writable && <Button size="sm" onClick={openNew} data-testid="student-add-button"><Plus className="size-4" /> Siswa</Button>}>
         <Table>
-          <TableHeader><TableRow><TableHead>NIS</TableHead><TableHead>Nama</TableHead><TableHead>Unit/Kelas</TableHead><TableHead>Orang Tua</TableHead></TableRow></TableHeader>
-          <TableBody>{students.map((s) => <TableRow key={s.id} data-testid={`student-row-${s.nis}`}><TableCell className="num text-xs">{s.nis}</TableCell><TableCell>{s.nama}</TableCell><TableCell>{s.unit} · {s.kelas}</TableCell><TableCell className="text-xs">{s.ortu_nama}<div className="text-slate-500">{s.ortu_hp}</div></TableCell></TableRow>)}</TableBody>
+          <TableHeader><TableRow><TableHead>NIS</TableHead><TableHead>Nama</TableHead><TableHead>Unit/Kelas</TableHead><TableHead>Orang Tua</TableHead>{writable && <TableHead />}</TableRow></TableHeader>
+          <TableBody>{students.map((s) => (
+            <TableRow key={s.id} data-testid={`student-row-${s.nis}`}>
+              <TableCell className="num text-xs">{s.nis}</TableCell>
+              <TableCell>{s.nama}</TableCell>
+              <TableCell>{s.unit} · {s.kelas}</TableCell>
+              <TableCell className="text-xs">{s.ortu_nama}<div className="text-slate-500">{s.ortu_hp}</div></TableCell>
+              {writable && (
+                <TableCell className="whitespace-nowrap text-right">
+                  <Button size="icon-xs" variant="ghost" onClick={() => openEdit(s)} title="Edit siswa"><Pencil /></Button>
+                  <Button size="icon-xs" variant="ghost" className="text-red-600 hover:text-red-700" onClick={() => { if (window.confirm(`Hapus siswa ${s.nama}?`)) del.mutate(s.id); }} title="Hapus siswa"><Trash2 /></Button>
+                </TableCell>
+              )}
+            </TableRow>
+          ))}</TableBody>
         </Table>
       </Panel>
       <Panel title={`Unit Katering Pegawai (${unitCounts.length})`}>
@@ -194,9 +216,9 @@ function Customers({ writable, employees, students }: { writable: boolean; emplo
         </Table>
         <p className="mt-3 text-xs text-slate-500">Tagihan katering pegawai dicatat per unit dengan jumlah tetap bulanan (tanpa menampilkan nama pegawai perorangan).</p>
       </Panel>
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setEditId(null); }}>
         <DialogContent data-testid="student-dialog">
-          <DialogHeader><DialogTitle>Tambah Siswa</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>{editId ? "Edit Siswa" : "Tambah Siswa"}</DialogTitle></DialogHeader>
           <div className="grid grid-cols-2 gap-3">
             <Field label="NIS"><Input value={f.nis} onChange={(e) => setF({ ...f, nis: e.target.value })} data-testid="student-nis-input" /></Field>
             <Field label="Nama"><Input value={f.nama} onChange={(e) => setF({ ...f, nama: e.target.value })} data-testid="student-nama-input" /></Field>
@@ -205,7 +227,7 @@ function Customers({ writable, employees, students }: { writable: boolean; emplo
             <Field label="Nama Orang Tua"><Input value={f.ortu_nama} onChange={(e) => setF({ ...f, ortu_nama: e.target.value })} data-testid="student-ortu-input" /></Field>
             <Field label="Kontak Orang Tua"><Input value={f.ortu_hp} onChange={(e) => setF({ ...f, ortu_hp: e.target.value })} data-testid="student-hp-input" /></Field>
           </div>
-          <DialogFooter><Button onClick={() => m.mutate()} disabled={!f.nis || !f.nama || m.isPending} data-testid="student-save-button">Simpan</Button></DialogFooter>
+          <DialogFooter><Button onClick={() => save.mutate()} disabled={!f.nis || !f.nama || save.isPending} data-testid="student-save-button">{editId ? "Simpan Perubahan" : "Simpan"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
@@ -213,18 +235,34 @@ function Customers({ writable, employees, students }: { writable: boolean; emplo
 }
 
 function Packages({ writable, packages }: { writable: boolean; packages: Package[] }) {
-  const [f, setF] = useState({ nama: "", kategori: "PEGAWAI", harga: "", deskripsi: "" });
-  const m = useMutation({
-    mutationFn: () => apiPost<Package>("/catering/packages", { ...f, harga: Number(f.harga) }),
-    onSuccess: () => { refresh("packages"); setF({ nama: "", kategori: "PEGAWAI", harga: "", deskripsi: "" }); toast.success("Paket ditambahkan"); },
+  const emptyP = { nama: "", kategori: "PEGAWAI", harga: "", deskripsi: "" };
+  const [editId, setEditId] = useState<string | null>(null);
+  const [f, setF] = useState(emptyP);
+  const save = useMutation({
+    mutationFn: () => (editId ? apiPut<Package>(`/catering/packages/${editId}`, { ...f, harga: Number(f.harga) }) : apiPost<Package>("/catering/packages", { ...f, harga: Number(f.harga) })),
+    onSuccess: () => { refresh("packages"); setEditId(null); setF(emptyP); toast.success(editId ? "Paket diperbarui" : "Paket ditambahkan"); },
     onError: (e) => toast.error(errMsg(e)),
   });
+  const del = useMutation({
+    mutationFn: (id: string) => apiDelete(`/catering/packages/${id}`),
+    onSuccess: () => { refresh("packages"); toast.success("Paket dihapus"); },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  const startEdit = (p: Package) => { setEditId(p.id); setF({ nama: p.nama, kategori: p.kategori, harga: String(p.harga), deskripsi: p.deskripsi }); };
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
       <div className="grid gap-3 sm:grid-cols-2">
         {packages.map((p) => (
           <div key={p.id} className="glass rounded-2xl p-4" data-testid={`package-card-${p.id}`}>
-            <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">{p.kategori === "PEGAWAI" ? "Pegawai" : "Siswa"}</div>
+            <div className="flex items-start justify-between gap-2">
+              <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">{p.kategori === "PEGAWAI" ? "Pegawai" : "Siswa"}</div>
+              {writable && (
+                <div className="flex gap-1">
+                  <Button size="icon-xs" variant="ghost" onClick={() => startEdit(p)} title="Edit paket"><Pencil /></Button>
+                  <Button size="icon-xs" variant="ghost" className="text-red-600 hover:text-red-700" onClick={() => { if (window.confirm(`Hapus paket "${p.nama}"?`)) del.mutate(p.id); }} title="Hapus paket"><Trash2 /></Button>
+                </div>
+              )}
+            </div>
             <div className="mt-1 font-semibold">{p.nama}</div>
             <div className="mt-1 text-xs text-slate-500">{p.deskripsi}</div>
             <div className="num mt-3 text-lg font-bold text-emerald-brand">{rp(p.harga)}<span className="text-xs font-normal text-slate-500"> / porsi</span></div>
@@ -232,13 +270,16 @@ function Packages({ writable, packages }: { writable: boolean; packages: Package
         ))}
       </div>
       {writable && (
-        <Panel title="Paket Baru">
+        <Panel title={editId ? "Edit Paket Menu" : "Paket Baru"}>
           <div className="grid gap-3">
             <Field label="Nama Paket"><Input value={f.nama} onChange={(e) => setF({ ...f, nama: e.target.value })} data-testid="package-nama-input" /></Field>
             <Field label="Kategori"><SimpleSelect testid="package-kategori-select" value={f.kategori} onChange={(v) => setF({ ...f, kategori: v })} options={[["PEGAWAI", "Pegawai"], ["SISWA", "Siswa"]]} /></Field>
             <Field label="Harga / porsi"><Input type="number" value={f.harga} onChange={(e) => setF({ ...f, harga: e.target.value })} data-testid="package-harga-input" /></Field>
             <Field label="Deskripsi Menu"><Input value={f.deskripsi} onChange={(e) => setF({ ...f, deskripsi: e.target.value })} data-testid="package-desk-input" /></Field>
-            <Button onClick={() => m.mutate()} disabled={!f.nama || !f.harga || m.isPending} data-testid="package-save-button">Simpan Paket</Button>
+            <div className="flex gap-2">
+              <Button className="flex-1" onClick={() => save.mutate()} disabled={!f.nama || !f.harga || save.isPending} data-testid="package-save-button">{editId ? "Simpan Perubahan" : "Simpan Paket"}</Button>
+              {editId && <Button variant="outline" onClick={() => { setEditId(null); setF(emptyP); }}>Batal</Button>}
+            </div>
           </div>
         </Panel>
       )}
@@ -254,6 +295,9 @@ function Kitchen({ writable }: { writable: boolean }) {
   const [ex, setEx] = useState({ kategori: "", nominal: "", keterangan: "", langsung: true, akun: "1101", akun_beban: "6101" });
   const [op, setOp] = useState<Record<string, string>>({});
   const [newItem, setNewItem] = useState({ nama: "", kategori: "Lauk", satuan: "kg" });
+  const [editItem, setEditItem] = useState<KitchenItem | null>(null);
+  const selectedItem = items.find((i) => i.id === mv.item_id);
+  const satuanMap = Object.fromEntries(items.map((i) => [i.id, i.satuan]));
   const k = () => refresh("kitchen-items", "kitchen-moves", "kitchen-expenses", "dashboard");
   const move = useMutation({
     mutationFn: () => apiPost<KitchenMove>("/kitchen/moves", { item_id: mv.item_id, tipe: mv.tipe, qty: Number(mv.qty), harga: mv.harga ? Number(mv.harga) : null, akun: mv.akun }),
@@ -271,8 +315,15 @@ function Kitchen({ writable }: { writable: boolean }) {
     onError: (e) => toast.error(errMsg(e)),
   });
   const addItem = useMutation({
-    mutationFn: () => apiPost<KitchenItem>("/kitchen/items", { ...newItem, harga_rata: 0 }),
-    onSuccess: () => { k(); setNewItem({ nama: "", kategori: "Lauk", satuan: "kg" }); toast.success("Bahan ditambahkan"); },
+    mutationFn: () => (editItem
+      ? apiPut<KitchenItem>(`/kitchen/items/${editItem.id}`, { ...newItem, harga_rata: editItem.harga_rata })
+      : apiPost<KitchenItem>("/kitchen/items", { ...newItem, harga_rata: 0 })),
+    onSuccess: () => { k(); setEditItem(null); setNewItem({ nama: "", kategori: "Lauk", satuan: "kg" }); toast.success(editItem ? "Bahan diperbarui" : "Bahan ditambahkan"); },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  const delItem = useMutation({
+    mutationFn: (id: string) => apiDelete(`/kitchen/items/${id}`),
+    onSuccess: () => { k(); toast.success("Bahan dihapus"); },
     onError: (e) => toast.error(errMsg(e)),
   });
   return (
@@ -284,10 +335,11 @@ function Kitchen({ writable }: { writable: boolean }) {
               <Field label="Jenis"><SimpleSelect testid="kitchen-tipe-select" value={mv.tipe} onChange={(v) => setMv({ ...mv, tipe: v })} options={[["BELI", "Belanja Bahan Baku"], ["PAKAI", "Pemakaian (Logistik Keluar)"]]} /></Field>
               <Field label="Bahan"><SimpleSelect testid="kitchen-item-select" value={mv.item_id} onChange={(v) => setMv({ ...mv, item_id: v })} options={items.map((i) => [i.id, `${i.nama} (${num(i.stok, 2)} ${i.satuan})`])} /></Field>
               <Field label="Jumlah"><Input type="number" value={mv.qty} onChange={(e) => setMv({ ...mv, qty: e.target.value })} data-testid="kitchen-qty-input" /></Field>
+              <Field label="Satuan"><Input value={selectedItem?.satuan ?? "-"} readOnly className="bg-slate-50 text-slate-600" data-testid="kitchen-satuan-readonly" /></Field>
               {mv.tipe === "BELI" && (
                 <>
-                  <Field label="Harga / satuan"><Input type="number" value={mv.harga} onChange={(e) => setMv({ ...mv, harga: e.target.value })} data-testid="kitchen-harga-input" /></Field>
-                  <Field label="Sumber Dana / Rekening" className="col-span-2"><AccountSelect testid="kitchen-akun-select" value={mv.akun} onChange={(v) => setMv({ ...mv, akun: v })} /></Field>
+                  <Field label={selectedItem ? `Harga / ${selectedItem.satuan}` : "Harga / satuan"}><Input type="number" value={mv.harga} onChange={(e) => setMv({ ...mv, harga: e.target.value })} data-testid="kitchen-harga-input" /></Field>
+                  <Field label="Sumber Dana / Rekening"><AccountSelect testid="kitchen-akun-select" value={mv.akun} onChange={(v) => setMv({ ...mv, akun: v })} /></Field>
                 </>
               )}
             </div>
@@ -308,7 +360,7 @@ function Kitchen({ writable }: { writable: boolean }) {
       )}
       <Panel title="Stok Bahan Baku & Stock Opname Bulanan" action={writable && <Button size="sm" onClick={() => opname.mutate()} disabled={opname.isPending} data-testid="kitchen-opname-submit">Simpan Opname</Button>}>
         <Table>
-          <TableHeader><TableRow><TableHead>Bahan</TableHead><TableHead>Kategori</TableHead><TableHead className="text-right">Stok</TableHead><TableHead className="text-right">Harga Rata²</TableHead><TableHead className="text-right">Nilai</TableHead><TableHead className="w-36">Stok Fisik</TableHead></TableRow></TableHeader>
+          <TableHeader><TableRow><TableHead>Bahan</TableHead><TableHead>Kategori</TableHead><TableHead className="text-right">Stok</TableHead><TableHead className="text-right">Harga Rata²</TableHead><TableHead className="text-right">Nilai</TableHead><TableHead className="w-36">Stok Fisik</TableHead>{writable && <TableHead />}</TableRow></TableHeader>
           <TableBody>
             {items.map((i) => (
               <TableRow key={i.id} data-testid={`kitchen-item-${i.id}`}>
@@ -317,6 +369,12 @@ function Kitchen({ writable }: { writable: boolean }) {
                 <TableCell className="text-right"><Money v={i.harga_rata} /></TableCell>
                 <TableCell className="text-right"><Money v={i.stok * i.harga_rata} /></TableCell>
                 <TableCell><Input type="number" className="h-8" value={op[i.id] ?? ""} onChange={(e) => setOp({ ...op, [i.id]: e.target.value })} disabled={!writable} data-testid={`kitchen-opname-${i.id}`} /></TableCell>
+                {writable && (
+                  <TableCell className="whitespace-nowrap text-right">
+                    <Button size="icon-xs" variant="ghost" onClick={() => { setEditItem(i); setNewItem({ nama: i.nama, kategori: i.kategori, satuan: i.satuan }); }} title="Edit bahan"><Pencil /></Button>
+                    <Button size="icon-xs" variant="ghost" className="text-red-600 hover:text-red-700" onClick={() => { if (window.confirm(`Hapus bahan "${i.nama}"?`)) delItem.mutate(i.id); }} title="Hapus bahan"><Trash2 /></Button>
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>
@@ -325,16 +383,30 @@ function Kitchen({ writable }: { writable: boolean }) {
           <div className="mt-3 flex flex-wrap items-end gap-2 border-t pt-3">
             <Input className="h-8 w-48" placeholder="Bahan baru" value={newItem.nama} onChange={(e) => setNewItem({ ...newItem, nama: e.target.value })} data-testid="kitchen-new-nama" />
             <SimpleSelect className="h-8 w-36" testid="kitchen-new-kategori" value={newItem.kategori} onChange={(v) => setNewItem({ ...newItem, kategori: v })} options={["Beras", "Lauk", "Sayuran", "Bumbu", "Lainnya"].map((x) => [x, x])} />
-            <Input className="h-8 w-24" placeholder="Satuan" value={newItem.satuan} onChange={(e) => setNewItem({ ...newItem, satuan: e.target.value })} data-testid="kitchen-new-satuan" />
-            <Button size="sm" variant="outline" onClick={() => addItem.mutate()} disabled={!newItem.nama} data-testid="kitchen-new-submit"><Plus className="size-4" /> Bahan</Button>
+            <Input list="satuan-bahan-options" className="h-8 w-28" placeholder="Satuan (kg/ltr)" value={newItem.satuan} onChange={(e) => setNewItem({ ...newItem, satuan: e.target.value })} data-testid="kitchen-new-satuan" />
+            <datalist id="satuan-bahan-options">
+              {["kg", "gr", "ltr", "ml", "pcs", "ikat", "bungkus", "dus", "sak", "botol", "porsi"].map((u) => <option key={u} value={u} />)}
+            </datalist>
+            <Button size="sm" variant="outline" onClick={() => addItem.mutate()} disabled={!newItem.nama || !newItem.satuan} data-testid="kitchen-new-submit">{editItem ? "Simpan Bahan" : <><Plus className="size-4" /> Bahan</>}</Button>
+            {editItem && <Button size="sm" variant="ghost" onClick={() => { setEditItem(null); setNewItem({ nama: "", kategori: "Lauk", satuan: "kg" }); }}>Batal</Button>}
           </div>
         )}
       </Panel>
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title="Riwayat Logistik">
           <Table>
-            <TableHeader><TableRow><TableHead>Tanggal</TableHead><TableHead>Bahan</TableHead><TableHead>Jenis</TableHead><TableHead className="text-right">Qty</TableHead><TableHead className="text-right">Nilai</TableHead></TableRow></TableHeader>
-            <TableBody>{moves.slice(0, 40).map((m) => <TableRow key={m.id}><TableCell>{tgl(m.tanggal)}</TableCell><TableCell>{m.item_nama}</TableCell><TableCell><StatusBadge status={m.tipe} /></TableCell><TableCell className="num text-right">{num(m.qty, 2)}</TableCell><TableCell className="text-right"><Money v={m.nilai} /></TableCell></TableRow>)}</TableBody>
+            <TableHeader><TableRow><TableHead>Tanggal</TableHead><TableHead>Bahan</TableHead><TableHead>Jenis</TableHead><TableHead className="text-right">Qty</TableHead><TableHead>Satuan</TableHead><TableHead className="text-right">Harga/Sat.</TableHead><TableHead className="text-right">Nilai</TableHead></TableRow></TableHeader>
+            <TableBody>{moves.slice(0, 40).map((m) => (
+              <TableRow key={m.id}>
+                <TableCell>{tgl(m.tanggal)}</TableCell>
+                <TableCell>{m.item_nama}</TableCell>
+                <TableCell><StatusBadge status={m.tipe} /></TableCell>
+                <TableCell className="num text-right">{num(m.qty, 2)}</TableCell>
+                <TableCell className="text-xs text-slate-600">{m.satuan || satuanMap[m.item_id] || "-"}</TableCell>
+                <TableCell className="text-right"><Money v={m.harga} /></TableCell>
+                <TableCell className="text-right"><Money v={m.nilai} /></TableCell>
+              </TableRow>
+            ))}</TableBody>
           </Table>
         </Panel>
         <Panel title="Biaya Dapur">
