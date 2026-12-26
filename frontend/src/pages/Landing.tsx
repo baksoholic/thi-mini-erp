@@ -10,7 +10,6 @@ import {
   ShieldCheck,
   ShoppingCart,
   Trophy,
-  UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth";
@@ -19,21 +18,29 @@ const UNITS = [
   {
     icon: ShoppingCart,
     title: "THI Mart",
+    tag: "Ritel & POS",
+    image: "/images/unit-mart.jpg",
     desc: "Belanja kebutuhan harian lebih hemat dengan harga khusus member & poin otomatis.",
   },
   {
     icon: ChefHat,
     title: "Katering Internal",
+    tag: "Halal & Harian",
+    image: "/images/unit-katering.svg",
     desc: "Pesan makan siang pegawai & siswa dengan praktis langsung dari portal.",
   },
   {
     icon: HandCoins,
     title: "Pembiayaan Pegawai",
-    desc: "Fasilitas pembiayaan barang transparan dengan jadwal angsuran teratur.",
+    tag: "Cicilan Transparan",
+    image: "/images/unit-finance.jpg",
+    desc: "Fasilitas pembiayaan barang dengan jadwal angsuran teratur & transparan.",
   },
   {
     icon: Trophy,
     title: "Bimbel, Panahan & Futsal",
+    tag: "Edukasi & Klub",
+    image: "/images/unit-klub.jpg",
     desc: "Program pengembangan siswa, anak pegawai, dan umum dalam satu sistem.",
   },
 ];
@@ -94,9 +101,17 @@ export default function Landing() {
       </header>
 
       <section className="islamic-pattern relative overflow-hidden bg-emerald-deep text-white">
+        <img
+          src="/images/hero-blanja.jpg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 size-full object-cover opacity-15"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-emerald-deep via-emerald-deep/90 to-emerald-deep/70" />
         <div className="absolute -right-24 -top-24 size-96 rounded-full bg-emerald-2/30 blur-3xl" />
         <div className="absolute -bottom-32 left-10 size-80 rounded-full bg-gold/20 blur-3xl" />
-        <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1.2fr_0.8fr] lg:items-center lg:py-24">
+
+        <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1.1fr_0.9fr] lg:items-center lg:py-24">
           <div className="animate-fade-up">
             <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-gold-bright backdrop-blur">
               <ShieldCheck className="size-3.5" />
@@ -127,22 +142,25 @@ export default function Landing() {
             </div>
           </div>
 
-          <div className="glass rounded-3xl border border-white/15 bg-white/10 p-6 text-white backdrop-blur-md">
-            <div className="mb-4 flex items-center gap-3">
-              <div className="grid size-11 place-items-center rounded-2xl bg-gold/20 text-gold-bright">
-                <UserRound className="size-5" />
-              </div>
-              <div>
-                <div className="text-sm font-semibold">Khusus Pegawai & Member</div>
-                <div className="text-xs text-emerald-100/75">Terhubung dengan data HRMS THI</div>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3 text-sm">
-              {["THI Mart", "Katering", "Pembiayaan", "Bimbel", "Panahan", "Futsal"].map((u) => (
-                <div key={u} className="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 font-medium">
-                  {u}
+          <div className="relative">
+            <div className="overflow-hidden rounded-3xl border border-white/20 bg-white/10 p-2 shadow-2xl backdrop-blur-sm">
+              <div className="relative aspect-[16/10] overflow-hidden rounded-2xl">
+                <img
+                  src="/images/hero-blanja.jpg"
+                  alt="THI Mart dan Unit Usaha YPI Tunas Harapan Ilahi"
+                  className="size-full object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-emerald-deep/80 via-transparent to-transparent" />
+                <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-medium text-gold-bright">Business Division THI</div>
+                    <div className="text-sm font-semibold text-white">6 Unit Usaha Terintegrasi</div>
+                  </div>
+                  <div className="rounded-xl bg-white/95 px-3 py-1.5 text-xs font-bold text-emerald-deep shadow">
+                    HRMS Ready
+                  </div>
                 </div>
-              ))}
+              </div>
             </div>
           </div>
         </div>
@@ -154,18 +172,33 @@ export default function Landing() {
           <h2 className="mt-2 text-2xl font-bold tracking-tight text-emerald-deep sm:text-3xl">
             Layanan terpadu Business Division
           </h2>
+          <p className="mt-2 text-sm text-slate-600">
+            Semua kebutuhan belanja, konsumsi harian, pembiayaan, hingga kegiatan pengembangan siswa dan umum.
+          </p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {UNITS.map(({ icon: Icon, title, desc }) => (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {UNITS.map(({ icon: Icon, title, tag, image, desc }) => (
             <div
               key={title}
-              className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs transition hover:-translate-y-0.5 hover:shadow-md"
+              className="group overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs transition duration-300 hover:-translate-y-1 hover:shadow-lg"
             >
-              <div className="mb-4 grid size-11 place-items-center rounded-xl bg-emerald-subtle text-emerald-brand">
-                <Icon className="size-5" />
+              <div className="relative aspect-[4/3] overflow-hidden bg-emerald-subtle">
+                <img
+                  src={image}
+                  alt={title}
+                  loading="lazy"
+                  className="size-full object-cover transition duration-500 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
+                <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-emerald-deep shadow-xs">
+                  <Icon className="size-3.5 text-emerald-brand" />
+                  {tag}
+                </span>
               </div>
-              <h3 className="font-semibold text-emerald-deep">{title}</h3>
-              <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{desc}</p>
+              <div className="p-5">
+                <h3 className="font-semibold text-emerald-deep">{title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{desc}</p>
+              </div>
             </div>
           ))}
         </div>
@@ -181,7 +214,7 @@ export default function Landing() {
           </div>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {BENEFITS.map(({ icon: Icon, title, desc }) => (
-              <div key={title} className="space-y-2.5">
+              <div key={title} className="space-y-2.5 rounded-2xl border border-slate-100 bg-[#F9FBFA] p-5">
                 <div className="grid size-10 place-items-center rounded-xl bg-amber-50 text-amber-700">
                   <Icon className="size-5" />
                 </div>
@@ -194,13 +227,20 @@ export default function Landing() {
       </section>
 
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-        <div className="rounded-3xl bg-emerald-brand px-6 py-10 text-white sm:px-12 sm:py-14">
-          <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+        <div className="relative overflow-hidden rounded-3xl bg-emerald-brand px-6 py-10 text-white sm:px-12 sm:py-14">
+          <img
+            src="/images/login-bg.jpg"
+            alt=""
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 size-full object-cover opacity-20 mix-blend-luminosity"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-emerald-deep/90 via-emerald-brand/75 to-emerald-deep/80" />
+          <div className="relative flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
             <div className="max-w-xl">
               <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
                 Siap mengakses Portal Pegawai?
               </h2>
-              <p className="mt-2 text-emerald-100/85">
+              <p className="mt-2 text-emerald-100/90">
                 Gunakan email yang terdaftar di HRMS agar akun Anda otomatis terhubung sebagai Member THI.
               </p>
             </div>

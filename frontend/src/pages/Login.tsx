@@ -56,6 +56,13 @@ export default function Login() {
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
       <div className="islamic-pattern relative hidden flex-col justify-between overflow-hidden bg-emerald-deep p-12 text-white lg:flex">
+        <img
+          src="/images/login-bg.jpg"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 size-full object-cover opacity-30 mix-blend-luminosity"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-emerald-deep/95 via-emerald-deep/65 to-emerald-deep/80" />
         <div className="absolute -right-24 -top-24 size-96 rounded-full bg-emerald-2/30 blur-3xl" />
         <div className="absolute -bottom-32 left-10 size-80 rounded-full bg-gold/20 blur-3xl" />
         <div className="relative flex items-center gap-3">
