@@ -6,7 +6,7 @@ import { apiGet, apiPost } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { can, useMe, useToday } from "@/lib/auth";
 import type { AccRow, CashAccount, CashBook, LabaRugi, Neraca, PiutangRow } from "@/lib/types";
-import { errMsg, num, rp, tgl, UNIT_LABEL, UNIT_OPTIONS } from "@/lib/format";
+import { BEBAN_OPTIONS, errMsg, num, rp, tgl, UNIT_LABEL, UNIT_OPTIONS } from "@/lib/format";
 import { ExportButtons, Field, Kpi, Loading, Money, PageHeader, Panel, SimpleSelect } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,7 +37,7 @@ function Total({ label, v, strong, testid }: { label: string; v: number; strong?
 }
 
 function CashDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
-  const [f, setF] = useState({ unit: "MART", akun: "1101", kategori: "BEBAN_OPERASIONAL", nominal: "", keterangan: "" });
+  const [f, setF] = useState({ unit: "MART", akun: "1101", kategori: "BEBAN_OPERASIONAL", akun_beban: "6101", nominal: "", keterangan: "" });
   const { data: accounts = [] } = useQuery({ queryKey: ["cash-accounts"], queryFn: () => apiGet<CashAccount[]>("/cash-accounts") });
   const m = useMutation({
     mutationFn: () => apiPost<CashBook>("/cash", { ...f, nominal: Number(f.nominal) }),
@@ -51,6 +51,9 @@ function CashDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: b
         <div className="grid grid-cols-2 gap-3">
           <Field label="Jenis"><SimpleSelect testid="cash-kategori-select" value={f.kategori} onChange={(v) => setF({ ...f, kategori: v })} options={[["BEBAN_OPERASIONAL", "Kas Keluar — Beban Operasional"], ["SETORAN_MODAL", "Kas Masuk — Setoran Modal Yayasan"]]} /></Field>
           <Field label="Unit"><SimpleSelect testid="cash-unit-select" value={f.unit} onChange={(v) => setF({ ...f, unit: v })} options={UNIT_OPTIONS} /></Field>
+          {f.kategori === "BEBAN_OPERASIONAL" && (
+            <Field label="Pos Beban" className="col-span-2"><SimpleSelect testid="cash-beban-select" value={f.akun_beban} onChange={(v) => setF({ ...f, akun_beban: v })} options={BEBAN_OPTIONS} /></Field>
+          )}
           <Field label="Rekening"><SimpleSelect testid="cash-akun-select" value={f.akun} onChange={(v) => setF({ ...f, akun: v })} options={accounts.map((a) => [a.kode, a.nama])} /></Field>
           <Field label="Nominal"><Input type="number" value={f.nominal} onChange={(e) => setF({ ...f, nominal: e.target.value })} data-testid="cash-nominal-input" /></Field>
           <Field label="Keterangan" className="col-span-2"><Input value={f.keterangan} onChange={(e) => setF({ ...f, keterangan: e.target.value })} data-testid="cash-ket-input" /></Field>

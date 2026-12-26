@@ -200,6 +200,17 @@ export interface Expense {
   nominal: number;
   keterangan: string;
   langsung: boolean;
+  akun?: string;
+  akun_beban?: string;
+}
+export interface MartExpense {
+  id: string;
+  tanggal: string;
+  akun_beban: string;
+  nama_beban: string;
+  akun: string;
+  nominal: number;
+  keterangan: string;
 }
 export interface FinancingIn {
   nip: string | null;

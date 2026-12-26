@@ -244,12 +244,14 @@ async def kitchen_move(body: KitchenMoveIn, tanggal: str | None = None) -> dict:
     tanggal = tanggal or today()
     mid = new_id()
     if body.tipe == "BELI":
+        if body.akun not in await cash_codes():
+            raise HTTPException(400, "Rekening kas/bank tidak dikenal")
         harga = body.harga if body.harga is not None else it["harga_rata"]
         nilai = round(harga * body.qty, 2)
         stok = it["stok"] + body.qty
         avg = round((it["stok"] * it["harga_rata"] + nilai) / stok, 2)
         await db.kitchen_items.update_one({"id": it["id"]}, {"$set": {"stok": round(stok, 3), "harga_rata": avg}})
-        await post(tanggal, "KATERING", f"BELIDAPUR-{mid[:8]}", f"Belanja bahan {it['nama']}", [D("1302", nilai), C("1101", nilai)])
+        await post(tanggal, "KATERING", f"BELIDAPUR-{mid[:8]}", f"Belanja bahan {it['nama']}", [D("1302", nilai), C(body.akun, nilai)])
     else:
         if body.qty > it["stok"] + 1e-9:
             raise HTTPException(400, f"Stok {it['nama']} tidak mencukupi")
@@ -294,10 +296,15 @@ async def kitchen_opname(body: KitchenOpnameIn, p: Principal = Depends(require("
 
 
 async def kitchen_expense(body: ExpenseIn, tanggal: str | None = None) -> dict:
+    if body.akun not in await cash_codes():
+        raise HTTPException(400, "Rekening kas/bank tidak dikenal")
+    allowed_beban = {"6101", "6102", "6103", "6104", "6105"}
+    akun_beban = body.akun_beban if body.akun_beban in allowed_beban else "6101"
     tanggal = tanggal or today()
-    doc = {**body.model_dump(), "id": new_id(), "tanggal": tanggal}
+    doc = {**body.model_dump(), "akun_beban": akun_beban, "id": new_id(), "tanggal": tanggal}
+    debit_acc = "5202" if body.langsung else akun_beban
     await post(tanggal, "KATERING", f"BIAYA-{doc['id'][:8]}", f"{body.kategori}: {body.keterangan}",
-               [D("5202" if body.langsung else "6101", body.nominal), C("1101", body.nominal)])
+               [D(debit_acc, body.nominal), C(body.akun, body.nominal)])
     await db.kitchen_expenses.insert_one(dict(doc))
     return doc
 

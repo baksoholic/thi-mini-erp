@@ -94,8 +94,13 @@ async def r_kas(awal: str, akhir: str, unit: str | None = None, akun: str | None
 
 @router.post("/cash", response_model=CashBook)
 async def cash_entry(body: CashIn, p: Principal = Depends(require("accounting.write"))):
-    lines = [D("6101", body.nominal), C(body.akun, body.nominal)] if body.kategori == "BEBAN_OPERASIONAL" \
-        else [D(body.akun, body.nominal), C("3101", body.nominal)]
+    if body.akun not in await cash_codes():
+        raise HTTPException(400, "Rekening kas/bank tidak dikenal")
+    if body.kategori == "BEBAN_OPERASIONAL":
+        akun_beban = body.akun_beban if body.akun_beban in {"6101", "6102", "6103", "6104", "6105"} else "6101"
+        lines = [D(akun_beban, body.nominal), C(body.akun, body.nominal)]
+    else:
+        lines = [D(body.akun, body.nominal), C("3101", body.nominal)]
     await post(today(), body.unit, f"KAS-{new_id()[:8]}", body.keterangan, lines)
     return await cash_book(today(), today(), body.unit, None)
 

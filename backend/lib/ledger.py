@@ -29,6 +29,10 @@ ACCOUNTS: dict[str, tuple[str, str]] = {
     "5201": ("Pemakaian Bahan Baku Katering", "HPP"),
     "5202": ("Biaya Produksi Langsung Katering", "HPP"),
     "6101": ("Beban Operasional", "BEBAN"),
+    "6102": ("Beban Gaji & Honor", "BEBAN"),
+    "6103": ("Beban Listrik, Air & Internet", "BEBAN"),
+    "6104": ("Beban Sewa & Pemeliharaan", "BEBAN"),
+    "6105": ("Beban Perlengkapan & Kemasan", "BEBAN"),
     "6201": ("Beban Penyusutan Aset", "BEBAN"),
 }
 

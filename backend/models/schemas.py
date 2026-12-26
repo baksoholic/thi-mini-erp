@@ -297,6 +297,7 @@ class KitchenMoveIn(M):
     qty: float = Field(gt=0)
     harga: Optional[float] = None
     keterangan: str = ""
+    akun: str = "1101"
 
 
 class KitchenOpnameItem(M):
@@ -325,11 +326,30 @@ class ExpenseIn(M):
     nominal: float = Field(gt=0)
     keterangan: str = ""
     langsung: bool = False
+    akun: str = "1101"
+    akun_beban: str = "6101"
 
 
 class Expense(ExpenseIn):
     id: str
     tanggal: str
+
+
+class MartExpenseIn(M):
+    akun_beban: str = "6101"
+    akun: str = "1101"
+    nominal: float = Field(gt=0)
+    keterangan: str = ""
+
+
+class MartExpense(M):
+    id: str
+    tanggal: str
+    akun_beban: str
+    nama_beban: str
+    akun: str
+    nominal: float
+    keterangan: str
 
 
 # ---------- Finance ----------
@@ -554,6 +574,7 @@ class CashIn(M):
     unit: Literal["MART", "KATERING", "FINANCE", "BIMBEL", "PANAHAN", "FUTSAL"]
     akun: str = "1101"
     kategori: Literal["BEBAN_OPERASIONAL", "SETORAN_MODAL"]
+    akun_beban: str = "6101"
     nominal: float = Field(gt=0)
     keterangan: str
 

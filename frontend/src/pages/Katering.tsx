@@ -6,7 +6,7 @@ import { apiGet, apiPatch, apiPost } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { can, useMe, useToday } from "@/lib/auth";
 import type { Employee, Expense, Invoice, KatRekapRow, KitchenItem, KitchenMove, Order, Package, Student, StudentIn } from "@/lib/types";
-import { download, errMsg, METODE_LABEL, num, rp, tgl, UNIT_SEKOLAH } from "@/lib/format";
+import { BEBAN_OPTIONS, download, errMsg, METODE_LABEL, num, rp, tgl, UNIT_SEKOLAH } from "@/lib/format";
 import { Empty, Field, Kpi, Money, PageHeader, Panel, SimpleSelect, StatusBadge } from "@/components/kit";
 import { Button } from "@/components/ui/button";
 import { AccountSelect } from "@/components/AccountSelect";
@@ -250,19 +250,19 @@ function Kitchen({ writable }: { writable: boolean }) {
   const { data: items = [] } = useQuery({ queryKey: ["kitchen-items"], queryFn: () => apiGet<KitchenItem[]>("/kitchen/items") });
   const { data: moves = [] } = useQuery({ queryKey: ["kitchen-moves"], queryFn: () => apiGet<KitchenMove[]>("/kitchen/moves") });
   const { data: expenses = [] } = useQuery({ queryKey: ["kitchen-expenses"], queryFn: () => apiGet<Expense[]>("/kitchen/expenses") });
-  const [mv, setMv] = useState({ item_id: "", tipe: "BELI", qty: "", harga: "" });
-  const [ex, setEx] = useState({ kategori: "", nominal: "", keterangan: "", langsung: true });
+  const [mv, setMv] = useState({ item_id: "", tipe: "BELI", qty: "", harga: "", akun: "1101" });
+  const [ex, setEx] = useState({ kategori: "", nominal: "", keterangan: "", langsung: true, akun: "1101", akun_beban: "6101" });
   const [op, setOp] = useState<Record<string, string>>({});
   const [newItem, setNewItem] = useState({ nama: "", kategori: "Lauk", satuan: "kg" });
   const k = () => refresh("kitchen-items", "kitchen-moves", "kitchen-expenses", "dashboard");
   const move = useMutation({
-    mutationFn: () => apiPost<KitchenMove>("/kitchen/moves", { item_id: mv.item_id, tipe: mv.tipe, qty: Number(mv.qty), harga: mv.harga ? Number(mv.harga) : null }),
+    mutationFn: () => apiPost<KitchenMove>("/kitchen/moves", { item_id: mv.item_id, tipe: mv.tipe, qty: Number(mv.qty), harga: mv.harga ? Number(mv.harga) : null, akun: mv.akun }),
     onSuccess: () => { k(); setMv({ ...mv, qty: "", harga: "" }); toast.success("Logistik tercatat"); },
     onError: (e) => toast.error(errMsg(e)),
   });
   const expense = useMutation({
     mutationFn: () => apiPost<Expense>("/kitchen/expenses", { ...ex, nominal: Number(ex.nominal) }),
-    onSuccess: () => { k(); setEx({ kategori: "", nominal: "", keterangan: "", langsung: true }); toast.success("Biaya dapur tercatat"); },
+    onSuccess: () => { k(); setEx({ kategori: "", nominal: "", keterangan: "", langsung: true, akun: "1101", akun_beban: "6101" }); toast.success("Biaya dapur tercatat"); },
     onError: (e) => toast.error(errMsg(e)),
   });
   const opname = useMutation({
@@ -284,7 +284,12 @@ function Kitchen({ writable }: { writable: boolean }) {
               <Field label="Jenis"><SimpleSelect testid="kitchen-tipe-select" value={mv.tipe} onChange={(v) => setMv({ ...mv, tipe: v })} options={[["BELI", "Belanja Bahan Baku"], ["PAKAI", "Pemakaian (Logistik Keluar)"]]} /></Field>
               <Field label="Bahan"><SimpleSelect testid="kitchen-item-select" value={mv.item_id} onChange={(v) => setMv({ ...mv, item_id: v })} options={items.map((i) => [i.id, `${i.nama} (${num(i.stok, 2)} ${i.satuan})`])} /></Field>
               <Field label="Jumlah"><Input type="number" value={mv.qty} onChange={(e) => setMv({ ...mv, qty: e.target.value })} data-testid="kitchen-qty-input" /></Field>
-              {mv.tipe === "BELI" && <Field label="Harga / satuan"><Input type="number" value={mv.harga} onChange={(e) => setMv({ ...mv, harga: e.target.value })} data-testid="kitchen-harga-input" /></Field>}
+              {mv.tipe === "BELI" && (
+                <>
+                  <Field label="Harga / satuan"><Input type="number" value={mv.harga} onChange={(e) => setMv({ ...mv, harga: e.target.value })} data-testid="kitchen-harga-input" /></Field>
+                  <Field label="Sumber Dana / Rekening" className="col-span-2"><AccountSelect testid="kitchen-akun-select" value={mv.akun} onChange={(v) => setMv({ ...mv, akun: v })} /></Field>
+                </>
+              )}
             </div>
             <Button className="mt-3" onClick={() => move.mutate()} disabled={!mv.item_id || !mv.qty || move.isPending} data-testid="kitchen-move-submit">Simpan</Button>
           </Panel>
@@ -292,6 +297,8 @@ function Kitchen({ writable }: { writable: boolean }) {
             <div className="grid grid-cols-2 gap-3">
               <Field label="Kategori biaya"><Input value={ex.kategori} onChange={(e) => setEx({ ...ex, kategori: e.target.value })} placeholder="Gas LPG, Honor juru masak…" data-testid="expense-kategori-input" /></Field>
               <Field label="Nominal"><Input type="number" value={ex.nominal} onChange={(e) => setEx({ ...ex, nominal: e.target.value })} data-testid="expense-nominal-input" /></Field>
+              <Field label="Sumber Dana / Rekening" className={ex.langsung ? "col-span-2" : ""}><AccountSelect testid="expense-akun-select" value={ex.akun} onChange={(v) => setEx({ ...ex, akun: v })} /></Field>
+              {!ex.langsung && <Field label="Pos Beban"><SimpleSelect testid="expense-pos-select" value={ex.akun_beban} onChange={(v) => setEx({ ...ex, akun_beban: v })} options={BEBAN_OPTIONS} /></Field>}
               <Field label="Keterangan" className="col-span-2"><Input value={ex.keterangan} onChange={(e) => setEx({ ...ex, keterangan: e.target.value })} data-testid="expense-ket-input" /></Field>
               <label className="col-span-2 flex items-center gap-2 text-sm"><Checkbox checked={ex.langsung} onCheckedChange={(c: boolean) => setEx({ ...ex, langsung: !!c })} data-testid="expense-langsung-checkbox" /> Biaya produksi langsung (masuk HPP Katering)</label>
             </div>

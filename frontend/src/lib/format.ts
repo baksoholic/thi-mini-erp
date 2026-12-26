@@ -48,6 +48,13 @@ export const METODE_LABEL: Record<string, string> = {
 };
 export const SUMBER_LABEL: Record<string, string> = { THI_MART: "THI Mart", KATERING: "Katering", FINANCE: "Finance", KLUB: "Klub/Bimbel" };
 export const UNIT_OPTIONS: [string, string][] = [["MART", "THI Mart"], ["KATERING", "Katering"], ["FINANCE", "Finance"], ["BIMBEL", "Bimbel"], ["PANAHAN", "Sekolah Panahan"], ["FUTSAL", "Sekolah Futsal"]];
+export const BEBAN_OPTIONS: [string, string][] = [
+  ["6101", "Beban Operasional Lainnya"],
+  ["6102", "Beban Gaji & Honor"],
+  ["6103", "Beban Listrik, Air & Internet"],
+  ["6104", "Beban Sewa & Pemeliharaan"],
+  ["6105", "Beban Perlengkapan & Kemasan"],
+];
 export const UNIT_KERJA = ["TK", "RA HK", "SDIT MOTHI", "SDIT THI", "SMPIT HATHI", "SMAIT", "Yayasan"];
 export const UNIT_SEKOLAH = ["TK", "RA HK", "SDIT MOTHI", "SDIT THI", "SMPIT HATHI", "SMAIT"];
 export const ROLE_OPTIONS: Record<string, string> = {

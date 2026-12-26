@@ -4,9 +4,9 @@ from lib.auth import Principal, require, require_any
 from lib.common import new_id, now, now_iso, today
 from lib.db import db
 from lib.hrms import create_deduction, get_settings, remaining_limit
-from lib.ledger import C, D, post
+from lib.ledger import ACCOUNTS, C, D, cash_codes, post
 from lib.receipt_mail import queue_receipt, resend_suffix, send_receipt
-from models.schemas import (OpnameIn, Product, ProductIn, RecapRow, Sale, SaleIn, StockMove, StockMoveIn)
+from models.schemas import (MartExpense, MartExpenseIn, OpnameIn, Product, ProductIn, RecapRow, Sale, SaleIn, StockMove, StockMoveIn)
 
 router = APIRouter()
 
@@ -210,6 +210,32 @@ async def sales_recap(tanggal: str | None = None, p: Principal = Depends(require
     ]):
         rows.append({**r["_id"], "transaksi": r["n"], "total": r["t"]})
     return rows
+
+
+# ---------- mart expenses ----------
+EXPENSE_ACCOUNTS = {"6101", "6102", "6103", "6104", "6105"}
+
+
+@router.post("/mart/expenses", response_model=MartExpense)
+async def create_mart_expense(body: MartExpenseIn, p: Principal = Depends(require("inventory.write"))):
+    if body.akun not in await cash_codes():
+        raise HTTPException(400, "Rekening kas/bank tidak dikenal")
+    akun_beban = body.akun_beban if body.akun_beban in EXPENSE_ACCOUNTS else "6101"
+    nama_beban = ACCOUNTS[akun_beban][0]
+    eid = new_id()
+    tanggal = today()
+    ket = body.keterangan.strip() or nama_beban
+    await post(tanggal, "MART", f"BIAYAMART-{eid[:8]}", f"{nama_beban}: {ket}",
+               [D(akun_beban, body.nominal), C(body.akun, body.nominal)])
+    doc = {"id": eid, "tanggal": tanggal, "akun_beban": akun_beban, "nama_beban": nama_beban,
+           "akun": body.akun, "nominal": round(body.nominal, 2), "keterangan": ket}
+    await db.mart_expenses.insert_one(dict(doc))
+    return doc
+
+
+@router.get("/mart/expenses", response_model=list[MartExpense])
+async def list_mart_expenses(p: Principal = Depends(require("inventory.read"))):
+    return await db.mart_expenses.find({}, {"_id": 0}).sort([("tanggal", -1), ("_id", -1)]).to_list(300)
 
 
 _ = now_iso

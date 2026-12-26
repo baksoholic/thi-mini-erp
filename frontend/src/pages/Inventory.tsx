@@ -5,9 +5,10 @@ import { AlertTriangle, Mail, Pencil, Plus, Printer } from "lucide-react";
 import { apiGet, apiPost, apiPut } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { can, useMe, useToday } from "@/lib/auth";
-import type { Product, ProductIn, RecapRow, Sale, StockMove } from "@/lib/types";
-import { errMsg, METODE_LABEL, num, tgl } from "@/lib/format";
+import type { MartExpense, Product, ProductIn, RecapRow, Sale, StockMove } from "@/lib/types";
+import { BEBAN_OPTIONS, errMsg, METODE_LABEL, num, tgl } from "@/lib/format";
 import { Empty, ExportButtons, Field, Loading, Money, PageHeader, Panel, SimpleSelect, StatusBadge } from "@/components/kit";
+import { AccountSelect } from "@/components/AccountSelect";
 import { Receipt } from "@/components/Receipt";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,6 +76,54 @@ function StockForm({ products }: { products: Product[] }) {
   );
 }
 
+function MartExpenses({ writable }: { writable: boolean }) {
+  const { data: rows = [] } = useQuery({ queryKey: ["mart-expenses"], queryFn: () => apiGet<MartExpense[]>("/mart/expenses") });
+  const [f, setF] = useState({ akun_beban: "6102", akun: "1101", nominal: "", keterangan: "" });
+  const m = useMutation({
+    mutationFn: () => apiPost<MartExpense>("/mart/expenses", { ...f, nominal: Number(f.nominal) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["mart-expenses"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      setF({ ...f, nominal: "", keterangan: "" });
+      toast.success("Pengeluaran THI Mart tercatat");
+    },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  return (
+    <div className="space-y-4">
+      {writable && (
+        <Panel title="Input Pengeluaran THI Mart" testid="mart-expense-form">
+          <div className="grid gap-3 md:grid-cols-4">
+            <Field label="Pos Beban"><SimpleSelect testid="mart-expense-beban" value={f.akun_beban} onChange={(v) => setF({ ...f, akun_beban: v })} options={BEBAN_OPTIONS} /></Field>
+            <Field label="Sumber Dana / Rekening"><AccountSelect testid="mart-expense-akun" value={f.akun} onChange={(v) => setF({ ...f, akun: v })} /></Field>
+            <Field label="Nominal"><Input type="number" value={f.nominal} onChange={(e) => setF({ ...f, nominal: e.target.value })} data-testid="mart-expense-nominal" /></Field>
+            <Field label="Keterangan"><Input value={f.keterangan} onChange={(e) => setF({ ...f, keterangan: e.target.value })} placeholder="Gaji kasir, listrik toko, plastik…" data-testid="mart-expense-ket" /></Field>
+          </div>
+          <Button className="mt-4" onClick={() => m.mutate()} disabled={!f.nominal || m.isPending} data-testid="mart-expense-submit">Catat Pengeluaran</Button>
+        </Panel>
+      )}
+      <Panel title="Riwayat Pengeluaran THI Mart">
+        {rows.length === 0 ? <Empty text="Belum ada pengeluaran yang dicatat." /> : (
+          <Table>
+            <TableHeader><TableRow><TableHead>Tanggal</TableHead><TableHead>Pos Beban</TableHead><TableHead>Rekening</TableHead><TableHead>Keterangan</TableHead><TableHead className="text-right">Nominal</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {rows.map((r) => (
+                <TableRow key={r.id}>
+                  <TableCell>{tgl(r.tanggal)}</TableCell>
+                  <TableCell><span className="num mr-1.5 text-xs text-slate-400">{r.akun_beban}</span>{r.nama_beban}</TableCell>
+                  <TableCell className="num text-xs">{r.akun}</TableCell>
+                  <TableCell className="text-sm">{r.keterangan}</TableCell>
+                  <TableCell className="text-right"><Money v={r.nominal} /></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
 export default function Inventory() {
   const { data: me } = useMe();
   const { data: today } = useToday();
@@ -126,6 +175,7 @@ export default function Inventory() {
           <TabsTrigger value="produk" data-testid="tab-produk">Master Produk</TabsTrigger>
           <TabsTrigger value="mutasi" data-testid="tab-mutasi">Stok Masuk/Keluar</TabsTrigger>
           <TabsTrigger value="opname" data-testid="tab-opname">Stock Opname</TabsTrigger>
+          <TabsTrigger value="pengeluaran" data-testid="tab-pengeluaran">Pengeluaran</TabsTrigger>
           <TabsTrigger value="penjualan" data-testid="tab-penjualan">Penjualan & Rekap Shift</TabsTrigger>
         </TabsList>
         <TabsContent value="produk">
@@ -197,6 +247,7 @@ export default function Inventory() {
             </Table>
           </Panel>
         </TabsContent>
+        <TabsContent value="pengeluaran"><MartExpenses writable={writable} /></TabsContent>
         <TabsContent value="penjualan" className="space-y-4">
           <Panel title="Rekap Penjualan Harian per Shift / Kasir" testid="sales-recap"
             action={<div className="flex items-center gap-2"><Input type="date" value={d} onChange={(e) => setDay(e.target.value)} className="h-8 w-40" data-testid="sales-date-input" /><ExportButtons path={`/sales/export?awal=${d}&akhir=${d}`} testid="sales-export" /></div>}>
