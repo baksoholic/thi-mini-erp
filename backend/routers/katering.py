@@ -63,10 +63,21 @@ async def create_order(body: OrderIn, check_limit: bool = True) -> dict:
     if not pkg:
         raise HTTPException(404, "Paket tidak ditemukan")
     if pkg["kategori"] == "PEGAWAI":
-        c = await db.employees.find_one({"nip": body.customer_id}, {"_id": 0})
-        if not c:
-            raise HTTPException(404, "Pegawai tidak ditemukan")
-        nama, unit, kelas = c["nama"], c["unit_kerja"], ""
+        if body.customer_id.startswith("UNIT:"):
+            unit = body.customer_id[5:].strip()
+            if not unit:
+                raise HTTPException(400, "Unit tidak boleh kosong")
+            nama, kelas = f"Unit {unit}", ""
+            body = body.model_copy(update={"customer_id": unit})
+        else:
+            c = await db.employees.find_one({"nip": body.customer_id}, {"_id": 0})
+            if c:
+                nama, unit, kelas = f"Unit {c['unit_kerja']}", c["unit_kerja"], ""
+            else:
+                unit = body.customer_id.strip()
+                if not unit:
+                    raise HTTPException(404, "Unit tidak ditemukan")
+                nama, kelas = f"Unit {unit}", ""
         if body.metode in ("TAGIHAN", "POTONG_GAJI"):  # katering pegawai ditagihkan ke lembaga (Unit Pendidikan)
             body = body.model_copy(update={"metode": "TAGIHAN_LEMBAGA"})
     else:

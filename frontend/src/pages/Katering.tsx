@@ -34,8 +34,9 @@ function Orders({ writable, packages, employees, students }: { writable: boolean
     onSuccess: () => refresh("orders", "dashboard"),
     onError: (e) => toast.error(errMsg(e)),
   });
+  const units = [...new Set([...UNIT_SEKOLAH, ...employees.map((e) => e.unit_kerja).filter(Boolean)])].sort();
   const pk = packages.filter((p) => p.kategori === f.kategori);
-  const custs: [string, string][] = f.kategori === "PEGAWAI" ? employees.map((e) => [e.nip, `${e.nama} · ${e.unit_kerja}`]) : students.map((s) => [s.id, `${s.nama} · ${s.unit} ${s.kelas}`]);
+  const custs: [string, string][] = f.kategori === "PEGAWAI" ? units.map((u) => [`UNIT:${u}`, u]) : students.map((s) => [s.id, `${s.nama} · ${s.unit} ${s.kelas}`]);
   const metodes: [string, string][] = f.kategori === "PEGAWAI" ? [["TAGIHAN_LEMBAGA", "Tagihan Lembaga (Unit Pendidikan)"], ["TUNAI", "Tunai"], ["TRANSFER", "Transfer"]] : [["TAGIHAN", "Tagihan Bulanan"], ["TUNAI", "Tunai"], ["TRANSFER", "Transfer"]];
   const porsi = orders.reduce((s, o) => s + o.porsi, 0);
   return (
@@ -52,8 +53,8 @@ function Orders({ writable, packages, employees, students }: { writable: boolean
             <Field label="Tanggal"><Input type="date" value={d} onChange={(e) => setDay(e.target.value)} data-testid="order-date-input" /></Field>
             <Field label="Kategori"><SimpleSelect testid="order-kategori-select" value={f.kategori} onChange={(v) => setF({ ...f, kategori: v, package_id: "", customer_id: "", metode: v === "PEGAWAI" ? "TAGIHAN_LEMBAGA" : "TAGIHAN" })} options={[["PEGAWAI", "Pegawai"], ["SISWA", "Siswa"]]} /></Field>
             <Field label="Menu / Paket"><SimpleSelect testid="order-package-select" value={f.package_id} onChange={(v) => setF({ ...f, package_id: v })} options={pk.map((p) => [p.id, `${p.nama} (${rp(p.harga)})`])} /></Field>
-            <Field label="Customer" className="md:col-span-2"><SimpleSelect testid="order-customer-select" value={f.customer_id} onChange={(v) => setF({ ...f, customer_id: v })} options={custs} /></Field>
-            <Field label="Porsi"><Input type="number" min={1} value={f.porsi} onChange={(e) => setF({ ...f, porsi: e.target.value })} data-testid="order-porsi-input" /></Field>
+            <Field label={f.kategori === "PEGAWAI" ? "Unit" : "Customer"} className="md:col-span-2"><SimpleSelect testid="order-customer-select" value={f.customer_id} onChange={(v) => setF({ ...f, customer_id: v })} options={custs} /></Field>
+            <Field label={f.kategori === "PEGAWAI" ? "Porsi / Bulan" : "Porsi"}><Input type="number" min={1} value={f.porsi} onChange={(e) => setF({ ...f, porsi: e.target.value })} data-testid="order-porsi-input" /></Field>
             <Field label="Pembayaran" className="md:col-span-2"><SimpleSelect testid="order-metode-select" value={f.metode} onChange={(v) => setF({ ...f, metode: v })} options={metodes} /></Field>
           </div>
           <Button className="mt-4" onClick={() => create.mutate()} disabled={!f.package_id || !f.customer_id || create.isPending} data-testid="order-submit-button"><Plus className="size-4" /> Tambah Pesanan</Button>
@@ -66,7 +67,13 @@ function Orders({ writable, packages, employees, students }: { writable: boolean
             <TableBody>
               {orders.map((o) => (
                 <TableRow key={o.id} data-testid={`order-row-${o.id}`}>
-                  <TableCell><div className="font-medium">{o.customer_nama}</div><div className="text-xs text-slate-500">{o.unit} {o.kelas}</div></TableCell>
+                  <TableCell>
+                    {o.kategori === "PEGAWAI" ? (
+                      <><div className="font-medium">Unit {o.unit}</div><div className="text-xs text-slate-500">Katering Pegawai (Tetap/Unit)</div></>
+                    ) : (
+                      <><div className="font-medium">{o.customer_nama}</div><div className="text-xs text-slate-500">{o.unit} {o.kelas}</div></>
+                    )}
+                  </TableCell>
                   <TableCell>{o.kategori === "PEGAWAI" ? "Pegawai" : "Siswa"}</TableCell>
                   <TableCell className="text-sm">{o.paket_nama}</TableCell>
                   <TableCell className="num text-right">{o.porsi}</TableCell>
@@ -120,7 +127,7 @@ function Billing({ writable }: { writable: boolean }) {
         <div className="grid gap-3 md:grid-cols-5">
           <Field label="Periode Awal"><Input type="date" value={a} onChange={(e) => setAwal(e.target.value)} data-testid="billing-awal-input" /></Field>
           <Field label="Periode Akhir"><Input type="date" value={b} onChange={(e) => setAkhir(e.target.value)} data-testid="billing-akhir-input" /></Field>
-          <Field label="Rekap per"><SimpleSelect testid="billing-group-select" value={group} onChange={setGroup} options={[["unit", "Unit"], ["kelas", "Kelas (Siswa)"], ["pegawai", "Pegawai"]]} /></Field>
+          <Field label="Rekap per"><SimpleSelect testid="billing-group-select" value={group} onChange={setGroup} options={[["unit", "Unit"], ["kelas", "Kelas (Siswa)"]]} /></Field>
           <Field label="Kategori invoice"><SimpleSelect testid="billing-kategori-select" value={kat} onChange={setKat} options={[["PEGAWAI", "Pegawai → Tagihan Lembaga"], ["SISWA", "Siswa (Tagihan Bulanan)"]]} /></Field>
           <div className="flex items-end">{writable && <Button className="w-full" onClick={() => gen.mutate()} disabled={gen.isPending} data-testid="billing-generate-button">Generate Invoice</Button>}</div>
         </div>
@@ -165,6 +172,13 @@ function Customers({ writable, employees, students }: { writable: boolean; emplo
     onSuccess: () => { refresh("students"); setOpen(false); toast.success("Siswa ditambahkan"); },
     onError: (e) => toast.error(errMsg(e)),
   });
+  const unitCounts = Object.entries(
+    employees.reduce<Record<string, number>>((acc, e) => {
+      const u = e.unit_kerja || "Lainnya";
+      acc[u] = (acc[u] ?? 0) + 1;
+      return acc;
+    }, {})
+  ).sort((a, b) => a[0].localeCompare(b[0]));
   return (
     <div className="grid gap-4 xl:grid-cols-2">
       <Panel title={`Siswa (${students.length})`} action={writable && <Button size="sm" onClick={() => setOpen(true)} data-testid="student-add-button"><Plus className="size-4" /> Siswa</Button>}>
@@ -173,11 +187,12 @@ function Customers({ writable, employees, students }: { writable: boolean; emplo
           <TableBody>{students.map((s) => <TableRow key={s.id} data-testid={`student-row-${s.nis}`}><TableCell className="num text-xs">{s.nis}</TableCell><TableCell>{s.nama}</TableCell><TableCell>{s.unit} · {s.kelas}</TableCell><TableCell className="text-xs">{s.ortu_nama}<div className="text-slate-500">{s.ortu_hp}</div></TableCell></TableRow>)}</TableBody>
         </Table>
       </Panel>
-      <Panel title={`Pegawai — tersinkron HRMS (${employees.length})`}>
+      <Panel title={`Unit Katering Pegawai (${unitCounts.length})`}>
         <Table>
-          <TableHeader><TableRow><TableHead>NIP</TableHead><TableHead>Nama</TableHead><TableHead>Unit</TableHead><TableHead className="text-right">Sisa Limit</TableHead></TableRow></TableHeader>
-          <TableBody>{employees.map((e) => <TableRow key={e.nip}><TableCell className="num text-xs">{e.nip}</TableCell><TableCell>{e.nama}</TableCell><TableCell>{e.unit_kerja}</TableCell><TableCell className="text-right"><Money v={e.sisa_limit ?? 0} /></TableCell></TableRow>)}</TableBody>
+          <TableHeader><TableRow><TableHead>Unit Pendidikan / Kerja</TableHead><TableHead className="text-right">Jumlah Pegawai (HRMS)</TableHead></TableRow></TableHeader>
+          <TableBody>{unitCounts.map(([u, cnt]) => <TableRow key={u}><TableCell className="font-medium">{u}</TableCell><TableCell className="num text-right">{cnt}</TableCell></TableRow>)}</TableBody>
         </Table>
+        <p className="mt-3 text-xs text-slate-500">Tagihan katering pegawai dicatat per unit dengan jumlah tetap bulanan (tanpa menampilkan nama pegawai perorangan).</p>
       </Panel>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent data-testid="student-dialog">
