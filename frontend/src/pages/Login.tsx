@@ -1,16 +1,51 @@
-import { Navigate } from "react-router-dom";
+import { useState, type FormEvent } from "react";
+import { Navigate, useNavigate } from "react-router-dom";
+import { useMutation } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { ApiError, apiPost } from "@/lib/api";
 import { useMe } from "@/lib/auth";
+import { beginSession } from "@/lib/session";
 
 export default function Login() {
   const { data: me } = useMe();
+  const navigate = useNavigate();
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  const authMut = useMutation({
+    mutationFn: () =>
+      mode === "login"
+        ? apiPost("/auth/login", { email, password })
+        : apiPost("/auth/register", { name, email, password }),
+    onSuccess: () => {
+      beginSession();
+      navigate("/", { replace: true });
+    },
+    onError: (err) => {
+      const detail =
+        err instanceof ApiError &&
+        typeof err.body === "object" &&
+        err.body !== null &&
+        "detail" in err.body
+          ? String((err.body as { detail: unknown }).detail)
+          : "Gagal memproses autentikasi";
+      toast.error(detail);
+    },
+  });
+
   if (me) return <Navigate to="/" replace />;
-  const signIn = () => {
-    // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
-    const redirectUrl = window.location.origin + "/";
-    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    authMut.mutate();
   };
+
   return (
     <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
       <div className="islamic-pattern relative hidden flex-col justify-between overflow-hidden bg-emerald-deep p-12 text-white lg:flex">
@@ -46,12 +81,90 @@ export default function Login() {
           <div className="mb-6 lg:hidden">
             <div className="grid size-12 place-items-center rounded-2xl bg-emerald-brand font-extrabold text-gold-bright">THI</div>
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-emerald-deep">Masuk ke Sistem</h2>
-          <p className="mt-1 text-sm text-slate-500">Gunakan akun Google yang terdaftar. Role akses (Kasir, Admin Katering, Keuangan, dll.) diatur oleh Super Admin.</p>
-          <Button onClick={signIn} data-testid="login-google-button" className="mt-8 h-12 w-full rounded-xl bg-emerald-brand text-base hover:bg-[#004720]">
-            <svg className="size-5" viewBox="0 0 24 24"><path fill="#fff" d="M21.35 11.1H12v2.98h5.35c-.23 1.43-1.66 4.2-5.35 4.2-3.22 0-5.85-2.67-5.85-5.96S8.78 6.36 12 6.36c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 3.82 14.55 2.9 12 2.9 6.98 2.9 2.9 6.98 2.9 12S6.98 21.1 12 21.1c5.25 0 8.73-3.69 8.73-8.89 0-.6-.07-1.05-.15-1.5z"/></svg>
-            Masuk dengan Google
-          </Button>
+          <h2 className="text-2xl font-bold tracking-tight text-emerald-deep">
+            {mode === "login" ? "Masuk ke Sistem" : "Daftar Akun Baru"}
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">
+            {mode === "login"
+              ? "Gunakan email dan kata sandi akun Anda. Role akses diatur oleh Super Admin."
+              : "Buat akun baru. Pegawai terdaftar HRMS otomatis mendapat akses Member."}
+          </p>
+          <form onSubmit={onSubmit} className="mt-6 space-y-4">
+            {mode === "register" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="name">Nama Lengkap</Label>
+                <Input
+                  id="name"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Ahmad Fauzi"
+                />
+              </div>
+            )}
+            <div className="space-y-1.5">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@thi.sch.id"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="password">Kata Sandi</Label>
+              <Input
+                id="password"
+                type="password"
+                required
+                minLength={mode === "register" ? 6 : 1}
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+              />
+            </div>
+            <Button
+              type="submit"
+              disabled={authMut.isPending}
+              data-testid="login-submit-button"
+              className="mt-2 h-11 w-full rounded-xl bg-emerald-brand text-base hover:bg-[#004720]"
+            >
+              {authMut.isPending
+                ? "Memproses…"
+                : mode === "login"
+                  ? "Masuk"
+                  : "Daftar"}
+            </Button>
+          </form>
+          <div className="mt-4 text-center text-sm text-slate-500">
+            {mode === "login" ? (
+              <>
+                Belum punya akun?{" "}
+                <button
+                  type="button"
+                  onClick={() => setMode("register")}
+                  className="font-semibold text-emerald-brand hover:underline"
+                >
+                  Daftar
+                </button>
+              </>
+            ) : (
+              <>
+                Sudah punya akun?{" "}
+                <button
+                  type="button"
+                  onClick={() => setMode("login")}
+                  className="font-semibold text-emerald-brand hover:underline"
+                >
+                  Masuk
+                </button>
+              </>
+            )}
+          </div>
           <div className="mt-6 flex items-start gap-2 rounded-xl bg-emerald-subtle p-3 text-xs text-emerald-900">
             <ShieldCheck className="mt-0.5 size-4 shrink-0" />
             Pegawai yang emailnya terdaftar di HRMS otomatis masuk sebagai Member dan dapat membuka Portal Pegawai.

@@ -30,8 +30,15 @@ class TodayOut(M):
     nilai_poin: int
 
 
-class SessionIn(M):
-    session_id: str
+class LoginIn(M):
+    email: EmailStr
+    password: str = Field(min_length=1)
+
+
+class RegisterIn(M):
+    name: str = Field(min_length=1, max_length=120)
+    email: EmailStr
+    password: str = Field(min_length=6, max_length=128)
 
 
 class ViewAsIn(M):

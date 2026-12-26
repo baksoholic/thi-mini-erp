@@ -1,0 +1,51 @@
+services:
+  erp-mongo:
+    image: mongo:7
+    container_name: erp_mongo
+    restart: unless-stopped
+    volumes:
+      - erp_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - erp_net
+
+  erp-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: erp_backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      MONGO_URL: mongodb://erp-mongo:27017
+      DB_NAME: ${DB_NAME:-thi_mini_erp}
+    depends_on:
+      erp-mongo:
+        condition: service_healthy
+    networks:
+      - erp_net
+
+  erp-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: erp_frontend
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-3090}:80"
+    depends_on:
+      - erp-backend
+    networks:
+      - erp_net
+
+volumes:
+  erp_mongo_data:
+
+networks:
+  erp_net:
+    driver: bridge

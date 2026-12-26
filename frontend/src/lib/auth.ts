@@ -3,13 +3,11 @@ import { apiGet } from "./api";
 import type { TodayOut, UserOut } from "./types";
 
 export function useMe() {
-  const skip = typeof window !== "undefined" && window.location.hash.includes("session_id=");
   return useQuery({
     queryKey: ["me"],
     queryFn: () => apiGet<UserOut>("/auth/me"),
     retry: false,
     staleTime: 60_000,
-    enabled: !skip,
   });
 }
 

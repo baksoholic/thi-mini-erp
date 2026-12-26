@@ -1,4 +1,4 @@
-"""Emergent-managed Google sessions + RBAC. One permission map, one `require(action)` dependency."""
+"""Local session authentication + RBAC. One permission map, one `require(action)` dependency."""
 from dataclasses import dataclass
 from datetime import datetime, timezone
 

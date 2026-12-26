@@ -1,63 +1,118 @@
+import os
+import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
 
-import httpx
-from fastapi import APIRouter, Depends, HTTPException, Response, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from passlib.context import CryptContext
 
 from lib.auth import PERMS, ROLE_LABEL, ROLES, Principal, get_principal, require
-from lib.db import db
 from lib.common import periode_now, today
+from lib.db import db
 from lib.hrms import get_settings
-from models.schemas import SessionIn, TodayOut, UserAdmin, UserOut, UserPatch, ViewAsIn
+from models.schemas import LoginIn, RegisterIn, TodayOut, UserAdmin, UserOut, UserPatch, ViewAsIn
 
 router = APIRouter()
-SUPER_ADMIN_EMAILS = {"ypitunasharapanilahi@gmail.com"}
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+SUPER_ADMIN_EMAILS = {
+    e.strip().lower()
+    for e in (os.environ.get("SUPER_ADMIN_EMAILS") or "ypitunasharapanilahi@gmail.com").split(",")
+    if e.strip()
+}
+
+
+def _cookie_secure() -> bool:
+    return (os.environ.get("COOKIE_SECURE") or "").strip().lower() in ("1", "true", "yes")
+
+
+def _cookie_samesite() -> str:
+    return "none" if _cookie_secure() else "lax"
+
+
+async def _issue_session(user_id: str, response: Response) -> str:
+    token = secrets.token_urlsafe(32)
+    await db.user_sessions.insert_one({
+        "session_token": token,
+        "user_id": user_id,
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+        "created_at": datetime.now(timezone.utc),
+    })
+    response.set_cookie(
+        "session_token",
+        token,
+        httponly=True,
+        secure=_cookie_secure(),
+        samesite=_cookie_samesite(),
+        path="/",
+        max_age=7 * 24 * 3600,
+    )
+    return token
 
 
 async def _user_out(p: Principal) -> UserOut:
     u = await db.users.find_one({"user_id": p.user_id}, {"_id": 0})
-    perms = sorted({a for s in PERMS.values() for a in s} | {"settings.manage", "users.manage"}) if p.role == "super_admin" \
+    perms = (
+        sorted({a for s in PERMS.values() for a in s} | {"settings.manage", "users.manage"})
+        if p.role == "super_admin"
         else sorted(PERMS.get(p.role, set()))
-    return UserOut(user_id=p.user_id, email=p.email, name=p.name, picture=u.get("picture"), role=p.role,
-                   real_role=p.real_role, role_label=ROLE_LABEL.get(p.role, p.role), nip=p.nip,
-                   view_as=u.get("view_as"), perms=perms)
+    )
+    return UserOut(
+        user_id=p.user_id,
+        email=p.email,
+        name=p.name,
+        picture=u.get("picture") if u else None,
+        role=p.role,
+        real_role=p.real_role,
+        role_label=ROLE_LABEL.get(p.role, p.role),
+        nip=p.nip,
+        view_as=u.get("view_as") if u else None,
+        perms=perms,
+    )
 
 
-@router.post("/auth/session")
-async def create_session(body: SessionIn, response: Response):
-    async with httpx.AsyncClient(timeout=15) as c:
-        r = await c.get("https://api.emergent.sh/auth/v1/env/oauth/session-data", headers={"X-Session-ID": body.session_id})
-    if r.status_code != 200:
-        raise HTTPException(401, "Sesi login tidak valid")
-    data = r.json()
-    email = data["email"].lower()
-    existing = await db.users.find_one({"email": email}, {"_id": 0})
-    if existing:
-        user_id = existing["user_id"]
-        upd = {"name": data.get("name", ""), "picture": data.get("picture")}
-        if email in SUPER_ADMIN_EMAILS:
-            upd["role"] = "super_admin"
-        await db.users.update_one({"user_id": user_id}, {"$set": upd})
-    else:
-        user_id = f"user_{uuid.uuid4().hex[:12]}"
-        emp = await db.employees.find_one({"email": email}, {"_id": 0})
-        role = "super_admin" if email in SUPER_ADMIN_EMAILS else ("pegawai" if emp else "pending")
-        await db.users.insert_one({"user_id": user_id, "email": email, "name": data.get("name", ""),
-                                   "picture": data.get("picture"), "role": role, "nip": emp["nip"] if emp else None,
-                                   "created_at": datetime.now(timezone.utc).isoformat()})
-    token = data["session_token"]
-    await db.user_sessions.insert_one({"session_token": token, "user_id": user_id,
-                                       "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
-                                       "created_at": datetime.now(timezone.utc)})
-    response.set_cookie("session_token", token, httponly=True, secure=True, samesite="none", path="/", max_age=7 * 24 * 3600)
+@router.post("/auth/register")
+async def register(body: RegisterIn, response: Response):
+    email = body.email.lower().strip()
+    if await db.users.find_one({"email": email}, {"_id": 0}):
+        raise HTTPException(409, "Email sudah terdaftar")
+    user_id = f"user_{uuid.uuid4().hex[:12]}"
+    emp = await db.employees.find_one({"email": email}, {"_id": 0})
+    role = "super_admin" if email in SUPER_ADMIN_EMAILS else ("pegawai" if emp else "pending")
+    await db.users.insert_one({
+        "user_id": user_id,
+        "email": email,
+        "name": body.name.strip(),
+        "password_hash": pwd_context.hash(body.password),
+        "picture": None,
+        "role": role,
+        "nip": emp["nip"] if emp else None,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    })
+    await _issue_session(user_id, response)
+    return {"ok": True}
+
+
+@router.post("/auth/login")
+async def login(body: LoginIn, response: Response):
+    email = body.email.lower().strip()
+    u = await db.users.find_one({"email": email}, {"_id": 0})
+    if not u or not u.get("password_hash") or not pwd_context.verify(body.password, u["password_hash"]):
+        raise HTTPException(401, "Email atau kata sandi salah")
+    await _issue_session(u["user_id"], response)
     return {"ok": True}
 
 
 @router.get("/meta/today", response_model=TodayOut)
 async def meta_today():
     st = await get_settings()
-    return {"today": today(), "periode": periode_now(), "diskon_member_persen": st["diskon_member_persen"],
-            "poin_per_rupiah": st["poin_per_rupiah"], "nilai_poin": st["nilai_poin"]}
+    return {
+        "today": today(),
+        "periode": periode_now(),
+        "diskon_member_persen": st["diskon_member_persen"],
+        "poin_per_rupiah": st["poin_per_rupiah"],
+        "nilai_poin": st["nilai_poin"],
+    }
 
 
 @router.get("/auth/me", response_model=UserOut)
@@ -70,7 +125,7 @@ async def logout(request: Request, response: Response):
     token = request.cookies.get("session_token")
     if token:
         await db.user_sessions.delete_one({"session_token": token})
-    response.delete_cookie("session_token", path="/", secure=True, samesite="none")
+    response.delete_cookie("session_token", path="/", secure=_cookie_secure(), samesite=_cookie_samesite())
     return {"ok": True}
 
 
@@ -99,7 +154,7 @@ async def get_principal_by_id(user_id: str, p: Principal) -> Principal:
 
 @router.get("/users", response_model=list[UserAdmin])
 async def list_users(p: Principal = Depends(require("users.manage"))):
-    return await db.users.find({}, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return await db.users.find({}, {"_id": 0, "password_hash": 0}).sort("created_at", -1).to_list(500)
 
 
 @router.patch("/users/{user_id}", response_model=UserAdmin)
@@ -110,8 +165,12 @@ async def patch_user(user_id: str, body: UserPatch, p: Principal = Depends(requi
         raise HTTPException(400, "Tidak dapat mengubah role akun sendiri")
     if body.nip and not await db.employees.find_one({"nip": body.nip}):
         raise HTTPException(404, "NIP tidak ditemukan")
-    res = await db.users.find_one_and_update({"user_id": user_id}, {"$set": {"role": body.role, "nip": body.nip}},
-                                             projection={"_id": 0}, return_document=True)
+    res = await db.users.find_one_and_update(
+        {"user_id": user_id},
+        {"$set": {"role": body.role, "nip": body.nip}},
+        projection={"_id": 0, "password_hash": 0},
+        return_document=True,
+    )
     if not res:
         raise HTTPException(404, "Pengguna tidak ditemukan")
     return res

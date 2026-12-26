@@ -1,8 +1,5 @@
-import { useEffect, useRef } from "react";
-import { Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
-import { apiPost } from "@/lib/api";
-import { beginSession } from "@/lib/session";
 import { can, homePath, NAV, useMe } from "@/lib/auth";
 import AppShell from "@/components/AppShell";
 import { Loading } from "@/components/kit";
@@ -20,23 +17,6 @@ import SettingsPage from "@/pages/Settings";
 import Portal from "@/pages/Portal";
 import Klub from "@/pages/Klub";
 import KasBank from "@/pages/KasBank";
-
-function AuthCallback() {
-  const done = useRef(false);
-  const navigate = useNavigate();
-  useEffect(() => {
-    if (done.current) return;
-    done.current = true;
-    const sid = new URLSearchParams(window.location.hash.slice(1)).get("session_id") ?? "";
-    apiPost("/auth/session", { session_id: sid })
-      .then(() => {
-        beginSession();
-        navigate("/", { replace: true });
-      })
-      .catch(() => navigate("/login", { replace: true }));
-  }, [navigate]);
-  return null;
-}
 
 const PAGES: Record<string, React.ReactNode> = {
   "/dashboard": <DashboardPage />, "/pos": <Pos />, "/inventory": <Inventory />, "/katering": <Katering />,
@@ -62,8 +42,6 @@ function Protected() {
 }
 
 export default function App() {
-  const location = useLocation();
-  if (location.hash?.includes("session_id=")) return <AuthCallback />;
   return (
     <>
       <Routes>
