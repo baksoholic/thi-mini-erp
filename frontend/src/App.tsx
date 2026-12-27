@@ -102,7 +102,7 @@ export default function App() {
   useEffect(() => {
     document.title = isPortalSite
       ? "THI One Stop Shopping Solution"
-      : "THI Business Division Integrated System";
+      : "THI Business Suite";
   }, []);
 
   return (

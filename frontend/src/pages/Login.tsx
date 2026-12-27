@@ -94,7 +94,7 @@ export default function Login() {
                   {isPortalSite ? "Blanja THI" : "THI Business Division"}
                 </div>
                 <div className="text-[11px] font-medium uppercase tracking-[0.16em] text-emerald-100/80">
-                  {isPortalSite ? "One Stop Shopping Solution" : "Integrated System"}
+                  {isPortalSite ? "One Stop Shopping Solution" : "THI Business Suite"}
                 </div>
               </div>
             </div>
