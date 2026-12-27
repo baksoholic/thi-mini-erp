@@ -15,11 +15,11 @@ import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth";
 
 const UNIT_LOGOS = [
-  { name: "THI Mart", src: "/images/logo-mart.png" },
-  { name: "THI Catering", src: "/images/logo-catering.png" },
-  { name: "THI Bimbel", src: "/images/logo-bimbel.png" },
-  { name: "THI Archery School", src: "/images/logo-panahan.png" },
-  { name: "THI Sekolah Futsal", src: "/images/logo-futsal.png" },
+  { name: "THI Mart", src: "/images/logo-mart.png?v=2" },
+  { name: "THI Catering", src: "/images/logo-catering.png?v=2" },
+  { name: "THI Bimbel", src: "/images/logo-bimbel.png?v=2" },
+  { name: "THI Archery School", src: "/images/logo-panahan.png?v=2" },
+  { name: "THI Sekolah Futsal", src: "/images/logo-futsal.png?v=2" },
 ];
 
 const UNITS = [
@@ -28,7 +28,7 @@ const UNITS = [
     title: "THI Mart",
     tag: "Ritel & POS",
     image: "/images/unit-mart.jpg",
-    logo: "/images/logo-mart.png",
+    logo: "/images/logo-mart.png?v=2",
     desc: "Belanja kebutuhan harian lebih hemat dengan harga khusus member & poin otomatis.",
   },
   {
@@ -36,7 +36,7 @@ const UNITS = [
     title: "Katering Internal",
     tag: "Halal & Harian",
     image: "/images/unit-katering.svg",
-    logo: "/images/logo-catering.png",
+    logo: "/images/logo-catering.png?v=2",
     desc: "Pesan makan siang pegawai & siswa dengan praktis langsung dari portal.",
   },
   {
@@ -52,7 +52,7 @@ const UNITS = [
     title: "Bimbel, Panahan & Futsal",
     tag: "Edukasi & Klub",
     image: "/images/unit-klub.jpg",
-    logo: "/images/logo-panahan.png",
+    logo: "/images/logo-panahan.png?v=2",
     desc: "Program pengembangan siswa, anak pegawai, dan umum dalam satu sistem.",
   },
 ];
@@ -191,7 +191,7 @@ export default function Landing() {
                 key={l.name}
                 className="flex flex-col items-center justify-center rounded-2xl border border-slate-100 bg-white p-3 transition hover:border-emerald-200 hover:shadow-sm"
               >
-                <img src={l.src} alt={l.name} className="h-16 w-16 object-contain sm:h-20 sm:w-20" />
+                <img src={l.src} alt={l.name} className="h-20 w-24 object-contain sm:h-24 sm:w-28" />
               </div>
             ))}
           </div>

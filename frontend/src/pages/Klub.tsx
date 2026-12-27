@@ -17,9 +17,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const KLUB: [string, string, string][] = [
-  ["BIMBEL", "Bimbel", "/images/logo-bimbel.png"],
-  ["PANAHAN", "Sekolah Panahan", "/images/logo-panahan.png"],
-  ["FUTSAL", "Sekolah Futsal", "/images/logo-futsal.png"],
+  ["BIMBEL", "Bimbel", "/images/logo-bimbel.png?v=2"],
+  ["PANAHAN", "Sekolah Panahan", "/images/logo-panahan.png?v=2"],
+  ["FUTSAL", "Sekolah Futsal", "/images/logo-futsal.png?v=2"],
 ];
 const refresh = () => ["klub-members", "klub-programs", "spp", "dashboard", "payroll-logs"].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
 
