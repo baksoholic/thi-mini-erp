@@ -17,6 +17,9 @@ DEFAULT_SETTINGS = {
     "poin_per_rupiah": 10000,
     "nilai_poin": 100,
     "summary_email": "ypitunasharapanilahi@gmail.com",
+    "google_client_id": os.environ.get("GOOGLE_CLIENT_ID", ""),
+    "google_client_secret": os.environ.get("GOOGLE_CLIENT_SECRET", ""),
+    "google_redirect_uri": os.environ.get("GOOGLE_REDIRECT_URI", ""),
 }
 
 MOCK_EMPLOYEES = [

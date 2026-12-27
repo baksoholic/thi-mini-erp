@@ -321,6 +321,11 @@ export interface SettingsOut {
   nilai_poin: number;
   last_employee_sync: string | null;
   summary_email: string;
+  google_client_id: string;
+  google_secret_set: boolean;
+  google_secret_hint: string;
+  google_redirect_uri: string;
+  google_enabled: boolean;
 }
 export interface TestConn {
   ok: boolean;

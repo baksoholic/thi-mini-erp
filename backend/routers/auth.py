@@ -2,8 +2,11 @@ import os
 import secrets
 import uuid
 from datetime import datetime, timedelta, timezone
+from urllib.parse import quote, urlencode
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi.responses import RedirectResponse
 from passlib.context import CryptContext
 
 from lib.auth import PERMS, ROLE_LABEL, ROLES, Principal, get_principal, require
@@ -101,6 +104,142 @@ async def login(body: LoginIn, response: Response):
         raise HTTPException(401, "Email atau kata sandi salah")
     await _issue_session(u["user_id"], response)
     return {"ok": True}
+
+
+async def _google_config() -> tuple[str, str]:
+    s = await get_settings()
+    cid = (s.get("google_client_id") or "").strip() or (os.environ.get("GOOGLE_CLIENT_ID") or "").strip()
+    csec = (s.get("google_client_secret") or "").strip() or (os.environ.get("GOOGLE_CLIENT_SECRET") or "").strip()
+    return cid, csec
+
+
+async def _google_redirect_uri(request: Request) -> str:
+    s = await get_settings()
+    explicit = (s.get("google_redirect_uri") or "").strip() or (os.environ.get("GOOGLE_REDIRECT_URI") or "").strip()
+    if explicit:
+        return explicit
+    proto = (request.headers.get("x-forwarded-proto") or request.url.scheme or "http").split(",")[0].strip()
+    host = (request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc).split(",")[0].strip()
+    return f"{proto}://{host}/api/auth/google/callback"
+
+
+@router.get("/auth/google/status")
+async def google_status():
+    client_id, client_secret = await _google_config()
+    return {"enabled": bool(client_id and client_secret)}
+
+
+@router.get("/auth/google/login")
+async def google_login(request: Request):
+    client_id, client_secret = await _google_config()
+    if not (client_id and client_secret):
+        return RedirectResponse("/login?error=" + quote("Login Google belum dikonfigurasi di server"), status_code=302)
+    state = secrets.token_urlsafe(24)
+    params = urlencode({
+        "client_id": client_id,
+        "redirect_uri": await _google_redirect_uri(request),
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state,
+        "prompt": "select_account",
+    })
+    resp = RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{params}", status_code=302)
+    resp.set_cookie(
+        "oauth_state",
+        state,
+        httponly=True,
+        secure=_cookie_secure(),
+        samesite="lax",
+        path="/",
+        max_age=600,
+    )
+    return resp
+
+
+@router.get("/auth/google/callback")
+async def google_callback(request: Request, code: str = "", state: str = "", error: str = ""):
+    if error:
+        resp = RedirectResponse("/login?error=" + quote("Login Google dibatalkan"), status_code=302)
+        resp.delete_cookie("oauth_state", path="/")
+        return resp
+    client_id, client_secret = await _google_config()
+    if not (client_id and client_secret):
+        return RedirectResponse("/login?error=" + quote("Login Google belum dikonfigurasi di server"), status_code=302)
+    expected_state = request.cookies.get("oauth_state")
+    if not state or not expected_state or not secrets.compare_digest(state, expected_state):
+        resp = RedirectResponse("/login?error=" + quote("Sesi OAuth tidak valid, silakan coba lagi"), status_code=302)
+        resp.delete_cookie("oauth_state", path="/")
+        return resp
+
+    redirect_uri = await _google_redirect_uri(request)
+    try:
+        async with httpx.AsyncClient(timeout=15) as c:
+            tok_r = await c.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "code": code,
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "redirect_uri": redirect_uri,
+                    "grant_type": "authorization_code",
+                },
+            )
+            if tok_r.status_code != 200:
+                raise RuntimeError("Token exchange failed")
+            access_token = tok_r.json().get("access_token")
+            if not access_token:
+                raise RuntimeError("Missing access token")
+            info_r = await c.get(
+                "https://openidconnect.googleapis.com/v1/userinfo",
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+            if info_r.status_code != 200:
+                raise RuntimeError("Userinfo failed")
+            info = info_r.json()
+    except Exception:
+        resp = RedirectResponse("/login?error=" + quote("Gagal memverifikasi akun Google"), status_code=302)
+        resp.delete_cookie("oauth_state", path="/")
+        return resp
+
+    email = (info.get("email") or "").lower().strip()
+    if not email or not info.get("email_verified", False):
+        resp = RedirectResponse("/login?error=" + quote("Email Google belum terverifikasi"), status_code=302)
+        resp.delete_cookie("oauth_state", path="/")
+        return resp
+
+    existing = await db.users.find_one({"email": email}, {"_id": 0})
+    emp = await db.employees.find_one({"email": email}, {"_id": 0})
+    if existing:
+        user_id = existing["user_id"]
+        upd: dict = {"picture": info.get("picture") or existing.get("picture")}
+        if not existing.get("name") and info.get("name"):
+            upd["name"] = info["name"]
+        if email in SUPER_ADMIN_EMAILS:
+            upd["role"] = "super_admin"
+        elif existing.get("role") == "pending" and emp:
+            upd["role"] = "pegawai"
+            upd["nip"] = emp["nip"]
+        elif emp and not existing.get("nip"):
+            upd["nip"] = emp["nip"]
+        await db.users.update_one({"user_id": user_id}, {"$set": upd})
+    else:
+        user_id = f"user_{uuid.uuid4().hex[:12]}"
+        role = "super_admin" if email in SUPER_ADMIN_EMAILS else ("pegawai" if emp else "pending")
+        await db.users.insert_one({
+            "user_id": user_id,
+            "email": email,
+            "name": (info.get("name") or email.split("@")[0]).strip(),
+            "picture": info.get("picture"),
+            "role": role,
+            "nip": emp["nip"] if emp else None,
+            "auth_provider": "google",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
+
+    resp = RedirectResponse("/", status_code=302)
+    resp.delete_cookie("oauth_state", path="/")
+    await _issue_session(user_id, resp)
+    return resp
 
 
 @router.get("/meta/today", response_model=TodayOut)

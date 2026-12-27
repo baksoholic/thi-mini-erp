@@ -495,6 +495,11 @@ class SettingsOut(M):
     nilai_poin: int
     last_employee_sync: Optional[str] = None
     summary_email: str = "ypitunasharapanilahi@gmail.com"
+    google_client_id: str = ""
+    google_secret_set: bool = False
+    google_secret_hint: str = ""
+    google_redirect_uri: str = ""
+    google_enabled: bool = False
 
 
 class SettingsIn(M):
@@ -506,6 +511,9 @@ class SettingsIn(M):
     poin_per_rupiah: Optional[int] = Field(None, gt=0)
     nilai_poin: Optional[int] = Field(None, ge=0)
     summary_email: Optional[EmailStr] = None
+    google_client_id: Optional[str] = None
+    google_client_secret: Optional[str] = None
+    google_redirect_uri: Optional[str] = None
 
 
 class TestConn(M):

@@ -234,12 +234,97 @@ function Users() {
   );
 }
 
+function GoogleOAuthPanel({ s }: { s: SettingsOut }) {
+  const [clientId, setClientId] = useState(s.google_client_id || "");
+  const [clientSecret, setClientSecret] = useState("");
+  const [redirectUri, setRedirectUri] = useState(s.google_redirect_uri || "");
+  const save = useMutation({
+    mutationFn: () =>
+      apiPut<SettingsOut>("/settings", {
+        google_client_id: clientId.trim(),
+        google_client_secret: clientSecret.trim() || null,
+        google_redirect_uri: redirectUri.trim(),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["settings"] });
+      queryClient.invalidateQueries({ queryKey: ["google-auth-status"] });
+      setClientSecret("");
+      toast.success("Pengaturan Google OAuth disimpan");
+    },
+    onError: (e) => toast.error(errMsg(e)),
+  });
+  return (
+    <Panel
+      title="Integrasi Login Google (OAuth 2.0)"
+      className="mt-5"
+      testid="google-oauth-panel"
+      action={
+        <span
+          className={cn(
+            "rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+            s.google_enabled ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600",
+          )}
+        >
+          {s.google_enabled ? "Aktif" : "Belum Dikonfigurasi"}
+        </span>
+      }
+    >
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-3">
+          <Field label="GOOGLE_CLIENT_ID">
+            <Input
+              value={clientId}
+              onChange={(e) => setClientId(e.target.value)}
+              placeholder="123456789-xxxx.apps.googleusercontent.com"
+              data-testid="google-client-id-input"
+            />
+          </Field>
+          <Field label={`GOOGLE_CLIENT_SECRET ${s.google_secret_set ? `(tersimpan ${s.google_secret_hint})` : "(belum diisi)"}`}>
+            <Input
+              type="password"
+              value={clientSecret}
+              onChange={(e) => setClientSecret(e.target.value)}
+              placeholder="Isi untuk menyimpan / mengganti secret"
+              data-testid="google-client-secret-input"
+            />
+          </Field>
+          <Field label="GOOGLE_REDIRECT_URI (opsional — kosongkan agar otomatis)">
+            <Input
+              value={redirectUri}
+              onChange={(e) => setRedirectUri(e.target.value)}
+              placeholder="Kosongkan agar otomatis mengikuti domain"
+              data-testid="google-redirect-uri-input"
+            />
+          </Field>
+          <div>
+            <Button onClick={() => save.mutate()} disabled={save.isPending} data-testid="google-oauth-save">
+              <Save className="size-4" /> Simpan OAuth Google
+            </Button>
+          </div>
+        </div>
+        <div className="space-y-3 rounded-xl bg-slate-50 p-4 text-xs text-slate-600">
+          <div className="font-semibold text-slate-800">Authorized Redirect URIs di Google Cloud Console</div>
+          <p>Tambahkan kedua URL berikut pada OAuth 2.0 Client ID Anda (boleh memakai Client ID yang sama dengan HRMS):</p>
+          <div className="space-y-1.5 font-mono text-[11px] text-emerald-900">
+            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">https://blanja.thi.web.id/api/auth/google/callback</div>
+            <div className="rounded-lg border border-slate-200 bg-white px-3 py-2">https://adminblanja.thi.web.id/api/auth/google/callback</div>
+          </div>
+          <p className="text-slate-500">
+            Setelah disimpan & aktif, tombol <b>Sign in with Google</b> akan langsung muncul di halaman login kedua domain. Email Gmail yang cocok dengan data pegawai HRMS otomatis masuk sebagai Member.
+          </p>
+        </div>
+      </div>
+    </Panel>
+  );
+}
+
 export default function SettingsPage() {
   const { data: s, isLoading } = useQuery({ queryKey: ["settings"], queryFn: () => apiGet<SettingsOut>("/settings") });
   return (
     <div>
-      <PageHeader eyebrow="Super Admin" title="Pengaturan Sistem" subtitle="Konfigurasi integrasi HRMS, aturan member & poin, serta role akses pengguna." />
+      <PageHeader eyebrow="Super Admin" title="Pengaturan Sistem" subtitle="Konfigurasi integrasi HRMS, Google OAuth, aturan member & poin, serta role akses pengguna." />
       {isLoading || !s ? <Loading /> : <HrmsForm key={s.hrms_mode + s.token_hint + s.mock_fail} s={s} />}
+      {s && <GoogleOAuthPanel key={s.google_client_id + s.google_secret_hint + s.google_redirect_uri} s={s} />}
       {s && <DailySummaryPanel key={s.summary_email} s={s} />}
       <Users />
     </div>

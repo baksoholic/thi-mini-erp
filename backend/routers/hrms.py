@@ -1,3 +1,5 @@
+import os
+
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -112,7 +114,19 @@ async def settle_route(body: SettleIn, p: Principal = Depends(require("accountin
 
 def _settings_out(s: dict) -> dict:
     t = s.get("hrms_token") or ""
-    return {**s, "token_set": bool(t), "token_hint": f"••••{t[-4:]}" if len(t) >= 4 else ""}
+    gcid = (s.get("google_client_id") or "").strip() or (os.environ.get("GOOGLE_CLIENT_ID") or "").strip()
+    gsec = (s.get("google_client_secret") or "").strip() or (os.environ.get("GOOGLE_CLIENT_SECRET") or "").strip()
+    guri = (s.get("google_redirect_uri") or "").strip() or (os.environ.get("GOOGLE_REDIRECT_URI") or "").strip()
+    return {
+        **s,
+        "token_set": bool(t),
+        "token_hint": f"••••{t[-4:]}" if len(t) >= 4 else "",
+        "google_client_id": gcid,
+        "google_secret_set": bool(gsec),
+        "google_secret_hint": f"••••{gsec[-4:]}" if len(gsec) >= 4 else "",
+        "google_redirect_uri": guri,
+        "google_enabled": bool(gcid and gsec),
+    }
 
 
 @router.get("/settings", response_model=SettingsOut)

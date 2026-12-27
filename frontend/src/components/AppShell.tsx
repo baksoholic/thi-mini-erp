@@ -66,7 +66,17 @@ function SideNav({ me, onNavigate }: { me: UserOut; onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
-      <div className="border-t border-white/10 px-5 py-4 text-[11px] text-emerald-200/70">Terintegrasi HRMS · hrms.thi.web.id</div>
+      <div className="border-t border-white/10 p-3">
+        <button
+          type="button"
+          onClick={() => endSession("/login")}
+          data-testid="sidebar-logout-button"
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-emerald-100/90 transition hover:bg-white/10 hover:text-white"
+        >
+          <LogOut className="size-4" /> Keluar
+        </button>
+        <div className="px-3 pt-2 text-[11px] text-emerald-200/65">Terintegrasi HRMS · hrms.thi.web.id</div>
+      </div>
     </div>
   );
 }
