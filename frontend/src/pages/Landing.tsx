@@ -14,12 +14,21 @@ import {
 import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth";
 
+const UNIT_LOGOS = [
+  { name: "THI Mart", src: "/images/logo-mart.png" },
+  { name: "THI Catering", src: "/images/logo-catering.png" },
+  { name: "THI Bimbel", src: "/images/logo-bimbel.png" },
+  { name: "THI Archery School", src: "/images/logo-panahan.png" },
+  { name: "THI Sekolah Futsal", src: "/images/logo-futsal.png" },
+];
+
 const UNITS = [
   {
     icon: ShoppingCart,
     title: "THI Mart",
     tag: "Ritel & POS",
     image: "/images/unit-mart.jpg",
+    logo: "/images/logo-mart.png",
     desc: "Belanja kebutuhan harian lebih hemat dengan harga khusus member & poin otomatis.",
   },
   {
@@ -27,6 +36,7 @@ const UNITS = [
     title: "Katering Internal",
     tag: "Halal & Harian",
     image: "/images/unit-katering.svg",
+    logo: "/images/logo-catering.png",
     desc: "Pesan makan siang pegawai & siswa dengan praktis langsung dari portal.",
   },
   {
@@ -34,6 +44,7 @@ const UNITS = [
     title: "Pembiayaan Pegawai",
     tag: "Cicilan Transparan",
     image: "/images/unit-finance.jpg",
+    logo: "/images/logo-mark.png",
     desc: "Fasilitas pembiayaan barang dengan jadwal angsuran teratur & transparan.",
   },
   {
@@ -41,6 +52,7 @@ const UNITS = [
     title: "Bimbel, Panahan & Futsal",
     tag: "Edukasi & Klub",
     image: "/images/unit-klub.jpg",
+    logo: "/images/logo-panahan.png",
     desc: "Program pengembangan siswa, anak pegawai, dan umum dalam satu sistem.",
   },
 ];
@@ -77,11 +89,13 @@ export default function Landing() {
       <header className="sticky top-0 z-30 border-b border-emerald-950/10 bg-white/85 backdrop-blur">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="grid size-10 place-items-center rounded-xl bg-emerald-brand text-sm font-extrabold text-gold-bright shadow-sm">
-              THI
-            </div>
+            <img
+              src="/images/logo-mark.png"
+              alt="Logo THI Business Division"
+              className="size-10 rounded-xl bg-white object-contain p-1 shadow-sm ring-1 ring-emerald-950/10"
+            />
             <div className="leading-tight">
-              <div className="text-sm font-bold text-emerald-deep">Blanja THI</div>
+              <div className="text-sm font-bold text-emerald-deep">THI Business Division</div>
               <div className="text-[11px] text-slate-500">YPI Tunas Harapan Ilahi</div>
             </div>
           </div>
@@ -166,6 +180,24 @@ export default function Landing() {
         </div>
       </section>
 
+      <section className="border-b border-emerald-950/5 bg-white">
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+          <div className="mb-4 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+            Unit Usaha di Bawah Naungan THI Business Division
+          </div>
+          <div className="grid grid-cols-2 items-center gap-4 sm:grid-cols-3 md:grid-cols-5">
+            {UNIT_LOGOS.map((l) => (
+              <div
+                key={l.name}
+                className="flex flex-col items-center justify-center rounded-2xl border border-slate-100 bg-white p-3 transition hover:border-emerald-200 hover:shadow-sm"
+              >
+                <img src={l.src} alt={l.name} className="h-16 w-16 object-contain sm:h-20 sm:w-20" />
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <div className="mb-10 max-w-2xl">
           <div className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-brand">Unit Usaha</div>
@@ -177,7 +209,7 @@ export default function Landing() {
           </p>
         </div>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {UNITS.map(({ icon: Icon, title, tag, image, desc }) => (
+          {UNITS.map(({ icon: Icon, title, tag, image, logo, desc }) => (
             <div
               key={title}
               className="group overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs transition duration-300 hover:-translate-y-1 hover:shadow-lg"
@@ -194,6 +226,11 @@ export default function Landing() {
                   <Icon className="size-3.5 text-emerald-brand" />
                   {tag}
                 </span>
+                <img
+                  src={logo}
+                  alt={`Logo ${title}`}
+                  className="absolute bottom-3 right-3 size-11 rounded-xl bg-white object-contain p-1 shadow-md ring-1 ring-black/5"
+                />
               </div>
               <div className="p-5">
                 <h3 className="font-semibold text-emerald-deep">{title}</h3>

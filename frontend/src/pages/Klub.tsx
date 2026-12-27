@@ -16,7 +16,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-const KLUB: [string, string][] = [["BIMBEL", "Bimbel"], ["PANAHAN", "Sekolah Panahan"], ["FUTSAL", "Sekolah Futsal"]];
+const KLUB: [string, string, string][] = [
+  ["BIMBEL", "Bimbel", "/images/logo-bimbel.png"],
+  ["PANAHAN", "Sekolah Panahan", "/images/logo-panahan.png"],
+  ["FUTSAL", "Sekolah Futsal", "/images/logo-futsal.png"],
+];
 const refresh = () => ["klub-members", "klub-programs", "spp", "dashboard", "payroll-logs"].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
 
 function waLink(i: SppInvoice) {
@@ -54,7 +58,15 @@ export default function Klub() {
       <PageHeader eyebrow="Business Division" title="Bimbel, Sekolah Panahan & Futsal" subtitle="Membership berbayar, tagihan SPP bulanan, reminder email/WhatsApp, dan opsi tagih ke pegawai (potong gaji) untuk anak pegawai."
         actions={w && <Button onClick={() => setOpen(true)} data-testid="member-add-button"><Plus className="size-4" /> Member Baru</Button>} />
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-        {KLUB.map(([u, l]) => <Kpi key={u} testid={`klub-kpi-${u}`} label={`Member ${l}`} value={String(members.filter((m) => m.unit === u && m.aktif).length)} />)}
+        {KLUB.map(([u, l, logo]) => (
+          <div key={u} className="glass flex items-center gap-3 rounded-2xl p-4" data-testid={`klub-kpi-${u}`}>
+            <img src={logo} alt={l} className="size-12 shrink-0 rounded-xl bg-white object-contain p-1 ring-1 ring-slate-200/70" />
+            <div className="min-w-0">
+              <div className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Member {l}</div>
+              <div className="num text-2xl font-bold text-emerald-deep">{members.filter((m) => m.unit === u && m.aktif).length}</div>
+            </div>
+          </div>
+        ))}
         <Kpi testid="klub-kpi-unpaid" tone="gold" label="SPP Belum Dibayar" value={rp(unpaid.reduce((s, i) => s + i.nominal, 0))} hint={`${unpaid.length} tagihan`} />
       </div>
       <Tabs defaultValue="spp">
@@ -100,7 +112,7 @@ export default function Klub() {
           </Panel>
         </TabsContent>
         <TabsContent value="member">
-          <Panel title={`${shownM.length} member`} action={<SimpleSelect testid="member-unit-filter" className="h-8 w-44" value={unitF} onChange={setUnitF} options={[["ALL", "Semua unit"], ...KLUB]} />}>
+          <Panel title={`${shownM.length} member`} action={<SimpleSelect testid="member-unit-filter" className="h-8 w-44" value={unitF} onChange={setUnitF} options={[["ALL", "Semua unit"], ...KLUB.map(([u, l]) => [u, l] as [string, string])]} />}>
             <Table>
               <TableHeader><TableRow><TableHead>No.</TableHead><TableHead>Nama</TableHead><TableHead>Program</TableHead><TableHead>Tipe</TableHead><TableHead>Penagihan</TableHead><TableHead>Kontak</TableHead></TableRow></TableHeader>
               <TableBody>
@@ -132,7 +144,7 @@ export default function Klub() {
             {w && (
               <Panel title="Program Baru">
                 <div className="grid gap-3">
-                  <Field label="Unit"><SimpleSelect testid="program-unit-select" value={pf.unit} onChange={(v) => setPf({ ...pf, unit: v })} options={KLUB} /></Field>
+                  <Field label="Unit"><SimpleSelect testid="program-unit-select" value={pf.unit} onChange={(v) => setPf({ ...pf, unit: v })} options={KLUB.map(([u, l]) => [u, l] as [string, string])} /></Field>
                   <Field label="Nama Program"><Input value={pf.nama} onChange={(e) => setPf({ ...pf, nama: e.target.value })} data-testid="program-nama-input" /></Field>
                   <Field label="SPP / bulan"><Input type="number" value={pf.biaya_bulanan} onChange={(e) => setPf({ ...pf, biaya_bulanan: e.target.value })} data-testid="program-biaya-input" /></Field>
                   <Field label="Jadwal"><Input value={pf.jadwal} onChange={(e) => setPf({ ...pf, jadwal: e.target.value })} data-testid="program-jadwal-input" /></Field>

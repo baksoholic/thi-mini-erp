@@ -44,6 +44,7 @@ export function Receipt({ sale, open, onOpenChange, printable = true, children }
         )}
         <div className="max-h-[60vh] overflow-auto rounded-lg bg-slate-100 p-3">
           <div className="print-area mx-auto bg-[#FEFCE8] p-2 font-mono text-[11px] leading-snug text-stone-900" style={{ width: `${width}mm` }} data-testid="receipt-paper">
+            <img src="/images/logo-mart.png" alt="THI Mart" className="mx-auto mb-1 h-14 w-14 object-contain" />
             <div className="text-center font-bold">THI MART</div>
             <div className="text-center">YPI Tunas Harapan Ilahi</div>
             <div className="my-1 border-t border-dashed border-stone-500" />
