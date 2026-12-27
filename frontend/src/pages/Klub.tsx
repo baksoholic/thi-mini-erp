@@ -17,9 +17,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const KLUB: [string, string, string][] = [
-  ["BIMBEL", "Bimbel", "/images/logo-bimbel.png?v=2"],
-  ["PANAHAN", "Sekolah Panahan", "/images/logo-panahan.png?v=2"],
-  ["FUTSAL", "Sekolah Futsal", "/images/logo-futsal.png?v=2"],
+  ["BIMBEL", "Bimbel", "/images/logo-bimbel.png?v=3"],
+  ["PANAHAN", "Sekolah Panahan", "/images/logo-panahan.png?v=3"],
+  ["FUTSAL", "Sekolah Futsal", "/images/logo-futsal.png?v=3"],
 ];
 const refresh = () => ["klub-members", "klub-programs", "spp", "dashboard", "payroll-logs"].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));
 
@@ -60,7 +60,7 @@ export default function Klub() {
       <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         {KLUB.map(([u, l, logo]) => (
           <div key={u} className="glass flex items-center gap-3 rounded-2xl p-4" data-testid={`klub-kpi-${u}`}>
-            <img src={logo} alt={l} className="size-12 shrink-0 rounded-xl bg-white object-contain p-1 ring-1 ring-slate-200/70" />
+            <img src={logo} alt={l} className="h-12 w-auto max-w-[84px] shrink-0 rounded-xl bg-white object-contain p-1.5 ring-1 ring-slate-200/70" />
             <div className="min-w-0">
               <div className="truncate text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">Member {l}</div>
               <div className="num text-2xl font-bold text-emerald-deep">{members.filter((m) => m.unit === u && m.aktif).length}</div>

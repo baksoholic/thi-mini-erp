@@ -15,11 +15,11 @@ import { Button } from "@/components/ui/button";
 import { useMe } from "@/lib/auth";
 
 const UNIT_LOGOS = [
-  { name: "THI Mart", src: "/images/logo-mart.png?v=2" },
-  { name: "THI Catering", src: "/images/logo-catering.png?v=2" },
-  { name: "THI Bimbel", src: "/images/logo-bimbel.png?v=2" },
-  { name: "THI Archery School", src: "/images/logo-panahan.png?v=2" },
-  { name: "THI Sekolah Futsal", src: "/images/logo-futsal.png?v=2" },
+  { name: "THI Mart", src: "/images/logo-mart.png?v=3" },
+  { name: "THI Catering", src: "/images/logo-catering.png?v=3" },
+  { name: "THI Bimbel", src: "/images/logo-bimbel.png?v=3" },
+  { name: "THI Archery School", src: "/images/logo-panahan.png?v=3" },
+  { name: "THI Sekolah Futsal", src: "/images/logo-futsal.png?v=3" },
 ];
 
 const UNITS = [
@@ -28,7 +28,7 @@ const UNITS = [
     title: "THI Mart",
     tag: "Ritel & POS",
     image: "/images/unit-mart.jpg",
-    logo: "/images/logo-mart.png?v=2",
+    logo: "/images/logo-mart.png?v=3",
     desc: "Belanja kebutuhan harian lebih hemat dengan harga khusus member & poin otomatis.",
   },
   {
@@ -36,7 +36,7 @@ const UNITS = [
     title: "Katering Internal",
     tag: "Halal & Harian",
     image: "/images/unit-katering.svg",
-    logo: "/images/logo-catering.png?v=2",
+    logo: "/images/logo-catering.png?v=3",
     desc: "Pesan makan siang pegawai & siswa dengan praktis langsung dari portal.",
   },
   {
@@ -52,7 +52,7 @@ const UNITS = [
     title: "Bimbel, Panahan & Futsal",
     tag: "Edukasi & Klub",
     image: "/images/unit-klub.jpg",
-    logo: "/images/logo-panahan.png?v=2",
+    logo: "/images/logo-panahan.png?v=3",
     desc: "Program pengembangan siswa, anak pegawai, dan umum dalam satu sistem.",
   },
 ];
@@ -182,16 +182,20 @@ export default function Landing() {
 
       <section className="border-b border-emerald-950/5 bg-white">
         <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-          <div className="mb-4 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
+          <div className="mb-6 text-center text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-400">
             Unit Usaha di Bawah Naungan THI Business Division
           </div>
-          <div className="grid grid-cols-2 items-center gap-4 sm:grid-cols-3 md:grid-cols-5">
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
             {UNIT_LOGOS.map((l) => (
               <div
                 key={l.name}
-                className="flex flex-col items-center justify-center rounded-2xl border border-slate-100 bg-white p-3 transition hover:border-emerald-200 hover:shadow-sm"
+                className="flex h-24 items-center justify-center rounded-2xl border border-slate-100 bg-white px-5 py-3 shadow-xs transition hover:border-emerald-200 hover:shadow-sm sm:h-28 sm:px-6"
               >
-                <img src={l.src} alt={l.name} className="h-20 w-24 object-contain sm:h-24 sm:w-28" />
+                <img
+                  src={l.src}
+                  alt={l.name}
+                  className="h-14 w-auto max-w-[160px] object-contain sm:h-16 sm:max-w-[180px]"
+                />
               </div>
             ))}
           </div>
@@ -229,7 +233,7 @@ export default function Landing() {
                 <img
                   src={logo}
                   alt={`Logo ${title}`}
-                  className="absolute bottom-3 right-3 size-11 rounded-xl bg-white object-contain p-1 shadow-md ring-1 ring-black/5"
+                  className="absolute bottom-3 right-3 h-10 w-auto max-w-[110px] rounded-xl bg-white object-contain px-2 py-1 shadow-md ring-1 ring-black/5"
                 />
               </div>
               <div className="p-5">
