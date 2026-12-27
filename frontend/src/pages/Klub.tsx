@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 
 const KLUB: [string, string, string][] = [
   ["BIMBEL", "Bimbel", "/images/logo-bimbel.png?v=3"],
-  ["PANAHAN", "Sekolah Panahan", "/images/logo-panahan.png?v=3"],
+  ["PANAHAN", "Sekolah Panahan", "/images/logo-panahan.png?v=4"],
   ["FUTSAL", "Sekolah Futsal", "/images/logo-futsal.png?v=3"],
 ];
 const refresh = () => ["klub-members", "klub-programs", "spp", "dashboard", "payroll-logs"].forEach((k) => queryClient.invalidateQueries({ queryKey: [k] }));

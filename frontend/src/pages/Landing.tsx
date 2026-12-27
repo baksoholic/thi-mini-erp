@@ -18,7 +18,7 @@ const UNIT_LOGOS = [
   { name: "THI Mart", src: "/images/logo-mart.png?v=3" },
   { name: "THI Catering", src: "/images/logo-catering.png?v=3" },
   { name: "THI Bimbel", src: "/images/logo-bimbel.png?v=3" },
-  { name: "THI Archery School", src: "/images/logo-panahan.png?v=3" },
+  { name: "THI Archery School", src: "/images/logo-panahan.png?v=4" },
   { name: "THI Sekolah Futsal", src: "/images/logo-futsal.png?v=3" },
 ];
 
@@ -52,7 +52,7 @@ const UNITS = [
     title: "Bimbel, Panahan & Futsal",
     tag: "Edukasi & Klub",
     image: "/images/unit-klub.jpg",
-    logo: "/images/logo-panahan.png?v=3",
+    logo: "/images/logo-panahan.png?v=4",
     desc: "Program pengembangan siswa, anak pegawai, dan umum dalam satu sistem.",
   },
 ];
