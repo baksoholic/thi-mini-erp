@@ -30,9 +30,13 @@ function SideNav({ me, onNavigate }: { me: UserOut; onNavigate?: () => void }) {
   return (
     <div className="islamic-pattern flex h-full flex-col bg-emerald-deep text-white">
       <div className="flex items-center gap-3 px-5 pb-5 pt-6">
-        <div className="grid size-10 place-items-center rounded-xl bg-gold text-sm font-extrabold text-emerald-deep shadow-lg shadow-black/20">THI</div>
+        <img
+          src="/images/logo-mark.png?v=2"
+          alt="Logo THI Business Division"
+          className="size-10 shrink-0 rounded-xl bg-white object-contain p-1 shadow-lg shadow-black/20"
+        />
         <div className="leading-tight">
-          <div className="text-sm font-bold tracking-tight">Mini ERP Business Division</div>
+          <div className="text-sm font-bold tracking-tight">THI Business Division</div>
           <div className="text-[11px] text-emerald-200/80">YPI Tunas Harapan Ilahi</div>
         </div>
       </div>
@@ -95,7 +99,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <Menu className="size-5" />
           </Button>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm font-semibold text-slate-800">{current?.label ?? "Mini ERP THI"}</div>
+            <div className="truncate text-sm font-semibold text-slate-800">{current?.label ?? "THI Business Division"}</div>
             <div className="text-[11px] text-slate-500" data-testid="header-today">{today ? tgl(today.today) : ""}</div>
           </div>
           {me.real_role === "super_admin" && (

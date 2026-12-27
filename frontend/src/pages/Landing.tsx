@@ -44,7 +44,7 @@ const UNITS = [
     title: "Pembiayaan Pegawai",
     tag: "Cicilan Transparan",
     image: "/images/unit-finance.jpg",
-    logo: "/images/logo-mark.png",
+    logo: "/images/logo-mark.png?v=2",
     desc: "Fasilitas pembiayaan barang dengan jadwal angsuran teratur & transparan.",
   },
   {
@@ -90,7 +90,7 @@ export default function Landing() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-3">
             <img
-              src="/images/logo-mark.png"
+              src="/images/logo-mark.png?v=2"
               alt="Logo THI Business Division"
               className="size-10 rounded-xl bg-white object-contain p-1 shadow-sm ring-1 ring-emerald-950/10"
             />
