@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import {
-  Banknote, Boxes, Building2, ChefHat, Eye, HandCoins, LayoutDashboard, LogOut, Menu, PlugZap, Landmark, Settings, ShoppingCart, Trophy, UserRound,
+  Banknote, Boxes, Building2, ChefHat, Eye, HandCoins, LayoutDashboard, LogOut, Menu, PlugZap, Landmark, Settings, ShoppingCart, TicketPercent, Trophy, UserRound,
 } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ const ICONS: Record<string, ReactNode> = {
   "/dashboard": <LayoutDashboard className="size-4" />, "/pos": <ShoppingCart className="size-4" />, "/inventory": <Boxes className="size-4" />,
   "/katering": <ChefHat className="size-4" />, "/finance": <HandCoins className="size-4" />, "/assets": <Building2 className="size-4" />,
   "/accounting": <Banknote className="size-4" />, "/hrms": <PlugZap className="size-4" />, "/settings": <Settings className="size-4" />,
-  "/portal": <UserRound className="size-4" />, "/klub": <Trophy className="size-4" />, "/kas-bank": <Landmark className="size-4" />,
+  "/portal": <UserRound className="size-4" />, "/klub": <Trophy className="size-4" />, "/kas-bank": <Landmark className="size-4" />, "/benefits": <TicketPercent className="size-4" />,
 };
 
 function SideNav({ me, onNavigate }: { me: UserOut; onNavigate?: () => void }) {

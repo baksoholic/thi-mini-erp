@@ -13,8 +13,8 @@ from models.schemas import (Employee, PayrollLog, RekapRow, SettingsIn, Settings
                             SyncResult, TestConn)
 
 router = APIRouter()
-SRC_UNIT = {"THI_MART": "MART", "KATERING": "KATERING", "FINANCE": "FINANCE", "KLUB": "BIMBEL"}
-SRC_KEY = {"THI_MART": "thi_mart", "KATERING": "katering", "FINANCE": "finance", "KLUB": "klub"}
+SRC_UNIT = {"THI_MART": "MART", "KATERING": "KATERING", "FINANCE": "FINANCE", "KLUB": "BIMBEL", "DEPOSIT_MART": "MART"}
+SRC_KEY = {"THI_MART": "thi_mart", "KATERING": "katering", "FINANCE": "finance", "KLUB": "klub", "DEPOSIT_MART": "deposit_mart"}
 
 
 @router.get("/employees", response_model=list[Employee])
@@ -68,7 +68,7 @@ async def rekap_rows(periode: str) -> list[dict]:
     async for l in db.payroll_sync_logs.find({"periode_gaji": periode}, {"_id": 0}):
         r = rows.setdefault(l["nip_pegawai"], {"nip": l["nip_pegawai"], "nama": l["nama_pegawai"],
                                                "unit_kerja": emps.get(l["nip_pegawai"], {}).get("unit_kerja", ""),
-                                               "thi_mart": 0.0, "katering": 0.0, "finance": 0.0, "klub": 0.0, "total": 0.0, "_st": set()})
+                                               "thi_mart": 0.0, "katering": 0.0, "finance": 0.0, "klub": 0.0, "deposit_mart": 0.0, "total": 0.0, "_st": set()})
         r[SRC_KEY[l["sumber_transaksi"]]] += l["nominal"]
         r["total"] += l["nominal"]
         r["_st"].add("LUNAS" if l["lunas"] else l["status"])
@@ -117,6 +117,7 @@ def _settings_out(s: dict) -> dict:
     gcid = (s.get("google_client_id") or "").strip() or (os.environ.get("GOOGLE_CLIENT_ID") or "").strip()
     gsec = (s.get("google_client_secret") or "").strip() or (os.environ.get("GOOGLE_CLIENT_SECRET") or "").strip()
     guri = (s.get("google_redirect_uri") or "").strip() or (os.environ.get("GOOGLE_REDIRECT_URI") or "").strip()
+    etok = (s.get("external_api_token") or "").strip() or (os.environ.get("EXTERNAL_API_TOKEN") or "").strip()
     return {
         **s,
         "token_set": bool(t),
@@ -126,6 +127,8 @@ def _settings_out(s: dict) -> dict:
         "google_secret_hint": f"••••{gsec[-4:]}" if len(gsec) >= 4 else "",
         "google_redirect_uri": guri,
         "google_enabled": bool(gcid and gsec),
+        "external_token_set": bool(etok),
+        "external_token_hint": f"••••{etok[-4:]}" if len(etok) >= 4 else "",
     }
 
 

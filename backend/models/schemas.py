@@ -83,6 +83,7 @@ class Employee(M):
     status_aktif: bool = True
     limit_potong_gaji: float = 0
     poin: int = 0
+    deposit_saldo: float = 0
     synced_at: Optional[str] = None
     sisa_limit: Optional[float] = None
 
@@ -165,10 +166,11 @@ class SaleItemIn(M):
 
 class SaleIn(M):
     items: list[SaleItemIn] = Field(min_length=1)
-    metode: Literal["TUNAI", "QRIS", "POTONG_GAJI"]
+    metode: Literal["TUNAI", "QRIS", "POTONG_GAJI", "DEPOSIT"]
     nip: Optional[str] = None
     poin_dipakai: int = Field(0, ge=0)
     bayar: Optional[float] = None
+    voucher_code: Optional[str] = None
 
 
 class SaleItem(M):
@@ -200,6 +202,10 @@ class Sale(M):
     shift: str
     poin_didapat: int = 0
     poin_dipakai: int = 0
+    voucher_code: Optional[str] = None
+    voucher_nominal: float = 0
+    deposit_dipakai: float = 0
+    sisa_bayar: Optional[float] = None
     sync_status: Optional[str] = None
     email_to: Optional[str] = None
     email_status: Optional[str] = None  # MENGIRIM | TERKIRIM | GAGAL | TANPA_EMAIL
@@ -470,6 +476,7 @@ class RekapRow(M):
     katering: float
     finance: float
     klub: float = 0
+    deposit_mart: float = 0
     total: float
     status: str
 
@@ -500,6 +507,10 @@ class SettingsOut(M):
     google_secret_hint: str = ""
     google_redirect_uri: str = ""
     google_enabled: bool = False
+    deposit_nominal: float = 50000
+    deposit_excluded_units: list[str] = []
+    external_token_set: bool = False
+    external_token_hint: str = ""
 
 
 class SettingsIn(M):
@@ -514,6 +525,9 @@ class SettingsIn(M):
     google_client_id: Optional[str] = None
     google_client_secret: Optional[str] = None
     google_redirect_uri: Optional[str] = None
+    deposit_nominal: Optional[float] = Field(None, ge=0)
+    deposit_excluded_units: Optional[list[str]] = None
+    external_api_token: Optional[str] = None
 
 
 class TestConn(M):

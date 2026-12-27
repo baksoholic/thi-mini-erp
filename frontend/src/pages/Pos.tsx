@@ -1,11 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Banknote, Mail, Minus, Plus, QrCode, ScanBarcode, Search, Trash2, UserCheck, Wallet } from "lucide-react";
+import { Banknote, Coins, Mail, Minus, Plus, QrCode, ScanBarcode, Search, TicketPercent, Trash2, UserCheck, Wallet, X } from "lucide-react";
 import { apiGet, apiPost } from "@/lib/api";
 import { queryClient } from "@/lib/queryClient";
 import { useToday } from "@/lib/auth";
-import type { Employee, PayMethod, Product, Sale, SaleIn } from "@/lib/types";
+import type { Employee, PayMethod, Product, Sale, SaleIn, Voucher } from "@/lib/types";
 import { errMsg, num, rp } from "@/lib/format";
 import { Field, Money, Panel, SimpleSelect } from "@/components/kit";
 import { Receipt } from "@/components/Receipt";
@@ -17,7 +17,8 @@ import { cn } from "@/lib/utils";
 const METHODS: { v: PayMethod; label: string; icon: React.ReactNode }[] = [
   { v: "TUNAI", label: "Tunai", icon: <Banknote className="size-4" /> },
   { v: "QRIS", label: "QRIS/Transfer", icon: <QrCode className="size-4" /> },
-  { v: "POTONG_GAJI", label: "Potong Gaji (HRMS)", icon: <Wallet className="size-4" /> },
+  { v: "POTONG_GAJI", label: "Potong Gaji", icon: <Wallet className="size-4" /> },
+  { v: "DEPOSIT", label: "Deposit Mart", icon: <Coins className="size-4" /> },
 ];
 
 export default function Pos() {
@@ -31,6 +32,8 @@ export default function Pos() {
   const [metode, setMetode] = useState<PayMethod>("TUNAI");
   const [bayar, setBayar] = useState("");
   const [poin, setPoin] = useState("");
+  const [voucherInput, setVoucherInput] = useState("");
+  const [appliedVoucher, setAppliedVoucher] = useState<Voucher | null>(null);
   const [receipt, setReceipt] = useState<Sale | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -43,7 +46,20 @@ export default function Pos() {
   const nilaiPoin = cfg?.nilai_poin ?? 100;
   const poinUse = member ? Math.min(Number(poin) || 0, member.poin, Math.floor((subtotal - diskon) / nilaiPoin)) : 0;
   const total = subtotal - diskon - poinUse * nilaiPoin;
-  const kembali = (Number(bayar) || 0) - total;
+  const voucherCut = appliedVoucher ? Math.min(appliedVoucher.nominal, total) : 0;
+  const sisaBayar = Math.max(0, total - voucherCut);
+  const kembali = (Number(bayar) || 0) - sisaBayar;
+  const depositKurang = metode === "DEPOSIT" && (!member || sisaBayar > (member.deposit_saldo ?? 0));
+
+  const checkVoucher = useMutation({
+    mutationFn: (code: string) => apiGet<Voucher>(`/vouchers/check/${encodeURIComponent(code.trim().toUpperCase())}`),
+    onSuccess: (v) => {
+      setAppliedVoucher(v);
+      if (!nip && v.nip_pegawai) setNip(v.nip_pegawai);
+      toast.success(`Voucher ${v.code} (${rp(v.nominal)}) diterapkan`);
+    },
+    onError: (e) => { setAppliedVoucher(null); toast.error(errMsg(e)); },
+  });
 
   const warnStock = (p: Product, qty: number) => {
     const sisa = p.stok - qty;
@@ -79,7 +95,7 @@ export default function Pos() {
       if (s.email_status === "MENGIRIM") toast.info(`Struk ${s.no_invoice} dikirim ke ${s.email_to}`, { id: `mail-${s.id}` });
       else setReceipt(s);
       if (s.email_status === "TANPA_EMAIL") toast.warning("Email member belum tercatat di HRMS — struk dicetak");
-      setCart({}); setBayar(""); setPoin(""); setNip(""); setMetode("TUNAI");
+      setCart({}); setBayar(""); setPoin(""); setNip(""); setMetode("TUNAI"); setVoucherInput(""); setAppliedVoucher(null);
       queryClient.invalidateQueries({ queryKey: ["products"] });
       queryClient.invalidateQueries({ queryKey: ["employees"] });
       queryClient.invalidateQueries({ queryKey: ["sales"] });
@@ -91,8 +107,16 @@ export default function Pos() {
   const submit = () => {
     if (!lines.length) return toast.error("Keranjang masih kosong");
     if (metode === "POTONG_GAJI" && !member) return toast.error("Pilih Member Pegawai untuk Potong Gaji");
-    if (metode === "TUNAI" && bayar && Number(bayar) < total) return toast.error("Uang dibayar kurang");
-    checkout.mutate({ items: lines.map((l) => ({ product_id: l.p.id, qty: l.qty })), metode, nip: nip || null, poin_dipakai: poinUse, bayar: metode === "TUNAI" && bayar ? Number(bayar) : null });
+    if (metode === "DEPOSIT" && !member) return toast.error("Pilih Member Pegawai untuk Deposit THI Mart");
+    if (metode === "TUNAI" && sisaBayar > 0 && bayar && Number(bayar) < sisaBayar) return toast.error("Uang dibayar kurang dari sisa tagihan");
+    checkout.mutate({
+      items: lines.map((l) => ({ product_id: l.p.id, qty: l.qty })),
+      metode,
+      nip: nip || null,
+      poin_dipakai: poinUse,
+      bayar: metode === "TUNAI" && bayar ? Number(bayar) : null,
+      voucher_code: appliedVoucher ? appliedVoucher.code : null,
+    });
   };
 
   const onScan = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -101,7 +125,7 @@ export default function Pos() {
     if (hit) { add(hit); setQ(""); }
   };
 
-  const limitKurang = metode === "POTONG_GAJI" && member && (member.sisa_limit ?? 0) < total;
+  const limitKurang = metode === "POTONG_GAJI" && member && (member.sisa_limit ?? 0) < sisaBayar;
 
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_400px]">
@@ -164,20 +188,42 @@ export default function Pos() {
               options={[["UMUM", "Non-member / umum"], ...employees.filter((e) => e.status_aktif).map((e) => [e.nip, `${e.nama} · ${e.unit_kerja}`] as [string, string])]} />
           </Field>
           {member && (
-            <div className="grid grid-cols-2 gap-2 rounded-xl bg-emerald-subtle p-3 text-xs text-emerald-900" data-testid="pos-member-info">
-              <div><UserCheck className="mr-1 inline size-3" />Sisa limit<div className="num text-sm font-bold">{rp(member.sisa_limit)}</div></div>
-              <div>Poin<div className="num text-sm font-bold">{num(member.poin)}</div></div>
-              <Input type="number" min={0} value={poin} onChange={(e) => setPoin(e.target.value)} placeholder={`Tukar poin (1 = ${rp(nilaiPoin)})`} className="col-span-2 h-8 bg-white" data-testid="pos-points-input" />
-              <div className="col-span-2 flex items-center gap-1.5 truncate" data-testid="pos-member-email">
+            <div className="grid grid-cols-3 gap-2 rounded-xl bg-emerald-subtle p-3 text-xs text-emerald-900" data-testid="pos-member-info">
+              <div><UserCheck className="mr-1 inline size-3" />Sisa limit<div className="num text-xs font-bold">{rp(member.sisa_limit)}</div></div>
+              <div>Deposit<div className="num text-xs font-bold">{rp(member.deposit_saldo ?? 0)}</div></div>
+              <div>Poin<div className="num text-xs font-bold">{num(member.poin)}</div></div>
+              <Input type="number" min={0} value={poin} onChange={(e) => setPoin(e.target.value)} placeholder={`Tukar poin (1 = ${rp(nilaiPoin)})`} className="col-span-3 h-8 bg-white" data-testid="pos-points-input" />
+              <div className="col-span-3 flex items-center gap-1.5 truncate" data-testid="pos-member-email">
                 <Mail className="size-3 shrink-0" />
                 {member.email ? <span className="truncate">Struk dikirim ke <b>{member.email}</b> (HRMS)</span> : <span className="text-amber-800">Email belum ada di HRMS — struk dicetak</span>}
               </div>
             </div>
           )}
-          <div className="grid grid-cols-3 gap-2">
+          <div className="space-y-1.5">
+            <div className="flex gap-2">
+              <Input
+                value={voucherInput}
+                onChange={(e) => setVoucherInput(e.target.value.toUpperCase())}
+                onKeyDown={(e) => { if (e.key === "Enter" && voucherInput.trim()) checkVoucher.mutate(voucherInput); }}
+                placeholder="Kode e-Voucher (VCH-XXXX-XXXX)"
+                className="h-9 bg-white font-mono text-xs uppercase"
+                data-testid="pos-voucher-input"
+              />
+              <Button size="sm" variant="outline" disabled={!voucherInput.trim() || checkVoucher.isPending} onClick={() => checkVoucher.mutate(voucherInput)} data-testid="pos-voucher-apply">
+                <TicketPercent className="size-4" /> Pakai
+              </Button>
+            </div>
+            {appliedVoucher && (
+              <div className="flex items-center justify-between rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
+                <span><b>{appliedVoucher.code}</b> · {rp(appliedVoucher.nominal)} (sekali pakai)</span>
+                <button type="button" onClick={() => { setAppliedVoucher(null); setVoucherInput(""); }}><X className="size-3.5" /></button>
+              </div>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {METHODS.map((m) => (
               <button key={m.v} onClick={() => setMetode(m.v)} data-testid={`pos-method-${m.v}`}
-                className={cn("flex flex-col items-center gap-1 rounded-xl border p-2.5 text-[11px] font-semibold transition-[background-color,border-color,color] duration-200",
+                className={cn("flex flex-col items-center gap-1 rounded-xl border p-2 text-[10px] font-semibold transition-[background-color,border-color,color] duration-200",
                   metode === m.v ? "border-emerald-brand bg-emerald-brand text-white" : "border-slate-200 bg-white hover:border-emerald-600")}>
                 {m.icon}{m.label}
               </button>
@@ -195,15 +241,17 @@ export default function Pos() {
             </Field>
           )}
           {limitKurang && <div className="rounded-lg bg-red-50 p-2 text-xs text-red-700" data-testid="pos-limit-warning">Sisa limit potong gaji tidak mencukupi untuk transaksi ini.</div>}
+          {depositKurang && <div className="rounded-lg bg-red-50 p-2 text-xs text-red-700" data-testid="pos-deposit-warning">Saldo Deposit THI Mart tidak mencukupi untuk sisa tagihan ini.</div>}
           <div className="space-y-1 text-sm">
             <div className="flex justify-between text-slate-500"><span>Subtotal</span><Money v={subtotal} /></div>
             {diskon > 0 && <div className="flex justify-between text-emerald-700"><span>Diskon member {cfg?.diskon_member_persen}%</span><span className="num">-{rp(diskon)}</span></div>}
             {poinUse > 0 && <div className="flex justify-between text-emerald-700"><span>Tukar {poinUse} poin</span><span className="num">-{rp(poinUse * nilaiPoin)}</span></div>}
-            <div className="flex items-end justify-between pt-1"><span className="font-semibold">Total</span><span className="num text-2xl font-bold text-emerald-brand" data-testid="pos-total">{rp(total)}</span></div>
+            {appliedVoucher && <div className="flex justify-between text-amber-800"><span>e-Voucher ({appliedVoucher.code})</span><span className="num">-{rp(voucherCut)}</span></div>}
+            <div className="flex items-end justify-between pt-1"><span className="font-semibold">{appliedVoucher ? "Sisa Bayar" : "Total"}</span><span className="num text-2xl font-bold text-emerald-brand" data-testid="pos-total">{rp(sisaBayar)}</span></div>
             {metode === "TUNAI" && Number(bayar) > 0 && <div className="flex justify-between text-slate-500"><span>Kembalian</span><Money v={kembali} /></div>}
           </div>
-          <Button onClick={submit} disabled={checkout.isPending || !!limitKurang} className="h-12 w-full rounded-xl bg-emerald-brand text-base hover:bg-[#004720]" data-testid="pos-checkout-button">
-            {checkout.isPending ? "Memproses…" : `Bayar ${rp(total)}`}
+          <Button onClick={submit} disabled={checkout.isPending || !!limitKurang || depositKurang} className="h-12 w-full rounded-xl bg-emerald-brand text-base hover:bg-[#004720]" data-testid="pos-checkout-button">
+            {checkout.isPending ? "Memproses…" : `Bayar ${rp(sisaBayar)}`}
           </Button>
         </div>
       </Panel>

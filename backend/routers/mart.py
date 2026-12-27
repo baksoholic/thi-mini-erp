@@ -114,6 +114,8 @@ async def create_sale(body: SaleIn, kasir: str, ts=None, send: bool = True) -> d
             raise HTTPException(404, "Member pegawai tidak ditemukan / tidak aktif")
     if body.metode == "POTONG_GAJI" and not emp:
         raise HTTPException(400, "Metode Potong Gaji wajib memilih Member Pegawai")
+    if body.metode == "DEPOSIT" and not emp:
+        raise HTTPException(400, "Metode Deposit wajib memilih Member Pegawai")
     items, subtotal, hpp = [], 0.0, 0.0
     for it in body.items:
         prod = await db.products.find_one({"id": it.product_id}, {"_id": 0})
@@ -132,22 +134,75 @@ async def create_sale(body: SaleIn, kasir: str, ts=None, send: bool = True) -> d
         poin_dipakai = min(body.poin_dipakai, emp.get("poin", 0), int((subtotal - diskon_member) // settings["nilai_poin"]))
     diskon_poin = poin_dipakai * settings["nilai_poin"]
     total = round(subtotal - diskon_member - diskon_poin, 2)
-    if body.metode == "POTONG_GAJI" and send:
+
+    voucher = None
+    voucher_nominal = 0.0
+    if body.voucher_code and body.voucher_code.strip():
+        vcode = body.voucher_code.strip().upper()
+        voucher = await db.vouchers.find_one({"code": vcode}, {"_id": 0})
+        if not voucher:
+            raise HTTPException(404, "Kode e-Voucher tidak ditemukan")
+        if voucher.get("status") == "TERPAKAI":
+            raise HTTPException(400, f"e-Voucher sudah dipakai ({voucher.get('used_invoice') or '-'})")
+        if voucher.get("expired_at") and voucher["expired_at"] < tanggal:
+            raise HTTPException(400, f"e-Voucher sudah kedaluwarsa sejak {voucher['expired_at']}")
+        if emp and voucher.get("nip_pegawai") and voucher["nip_pegawai"] != emp["nip"]:
+            raise HTTPException(400, f"e-Voucher ini milik pegawai lain ({voucher.get('nama_pegawai')})")
+        if not emp and voucher.get("nip_pegawai"):
+            emp = await db.employees.find_one({"nip": voucher["nip_pegawai"]}, {"_id": 0})
+        voucher_nominal = round(float(voucher["nominal"]), 2)
+
+    sisa_bayar = round(max(0.0, total - voucher_nominal), 2)
+    voucher_hangus = round(max(0.0, voucher_nominal - total), 2)
+    deposit_dipakai = 0.0
+
+    if body.metode == "DEPOSIT" and sisa_bayar > 0:
+        dep_saldo = float(emp.get("deposit_saldo", 0))
+        if sisa_bayar > dep_saldo:
+            raise HTTPException(400, f"Saldo Deposit THI Mart tidak cukup (saldo Rp {dep_saldo:,.0f})".replace(",", "."))
+        deposit_dipakai = sisa_bayar
+    if body.metode == "POTONG_GAJI" and send and sisa_bayar > 0:
         sisa = await remaining_limit(emp["nip"])
-        if total > sisa:
+        if sisa_bayar > sisa:
             raise HTTPException(400, f"Sisa limit potong gaji tidak cukup (sisa Rp {sisa:,.0f})".replace(",", "."))
-    bayar = body.bayar if body.metode == "TUNAI" and body.bayar else total
-    if body.metode == "TUNAI" and bayar < total:
-        raise HTTPException(400, "Uang dibayar kurang dari total")
+    bayar = body.bayar if body.metode == "TUNAI" and body.bayar is not None else sisa_bayar
+    if body.metode == "TUNAI" and sisa_bayar > 0 and bayar < sisa_bayar:
+        raise HTTPException(400, "Uang dibayar kurang dari sisa tagihan")
     no = await next_no_sale(tanggal)
     poin_didapat = int(total // settings["poin_per_rupiah"]) if emp else 0
     qris = await db.cash_accounts.find_one({"tipe": "QRIS", "aktif": True}, sort=[("kode", 1)])
-    debit_acc = {"TUNAI": "1101", "QRIS": qris["kode"] if qris else "1102", "POTONG_GAJI": "1201"}[body.metode]
-    party = (emp["nip"], emp["nama"]) if body.metode == "POTONG_GAJI" else (None, None)
+    debit_acc = {"TUNAI": "1101", "QRIS": qris["kode"] if qris else "1102", "POTONG_GAJI": "1201", "DEPOSIT": "2301"}[body.metode]
+    party = (emp["nip"], emp["nama"]) if body.metode in ("POTONG_GAJI", "DEPOSIT") and emp else (None, None)
     for it in items:
         await db.products.update_one({"id": it["product_id"]}, {"$inc": {"stok": -it["qty"]}})
-    await post(tanggal, "MART", no, f"Penjualan {no}", [D(debit_acc, total, *party), C("4101", total),
-                                                        D("5101", round(hpp, 2)), C("1301", round(hpp, 2))])
+    j_lines = [C("4101", total), D("5101", round(hpp, 2)), C("1301", round(hpp, 2))]
+    if voucher:
+        j_lines.append(D("2302", voucher_nominal, voucher.get("nip_pegawai"), voucher.get("nama_pegawai")))
+        if voucher_hangus > 0:
+            j_lines.append(C("4102", voucher_hangus))
+    if sisa_bayar > 0:
+        j_lines.append(D(debit_acc, sisa_bayar, *party))
+    await post(tanggal, "MART", no, f"Penjualan {no}" + (f" (Voucher {voucher['code']})" if voucher else ""), j_lines)
+    if voucher:
+        await db.vouchers.update_one(
+            {"id": voucher["id"]},
+            {"$set": {"status": "TERPAKAI", "used_at": now_iso(), "used_invoice": no, "used_amount": min(voucher_nominal, total)}},
+        )
+    if deposit_dipakai > 0 and emp:
+        await db.employees.update_one({"nip": emp["nip"]}, {"$inc": {"deposit_saldo": -deposit_dipakai}})
+        await db.deposit_logs.insert_one({
+            "id": new_id(),
+            "idempotency_key": f"USE-{no}",
+            "nip": emp["nip"],
+            "nama": emp["nama"],
+            "unit_kerja": emp.get("unit_kerja", ""),
+            "periode": ts.strftime("%Y-%m"),
+            "tanggal": tanggal,
+            "tipe": "KELUAR",
+            "nominal": deposit_dipakai,
+            "keterangan": f"Belanja THI Mart {no}",
+            "created_at": now_iso(),
+        })
     if emp and (poin_didapat or poin_dipakai):
         await db.employees.update_one({"nip": emp["nip"]}, {"$inc": {"poin": poin_didapat - poin_dipakai}})
         await db.point_logs.insert_one({"id": new_id(), "nip": emp["nip"], "tanggal": tanggal, "ref": no,
@@ -155,13 +210,15 @@ async def create_sale(body: SaleIn, kasir: str, ts=None, send: bool = True) -> d
     hour = ts.hour
     doc = {"id": new_id(), "no_invoice": no, "tanggal": tanggal, "waktu": ts.strftime("%H:%M"), "items": items,
            "subtotal": subtotal, "diskon_member": diskon_member, "diskon_poin": diskon_poin, "total": total,
-           "bayar": bayar, "kembalian": round(bayar - total, 2), "metode": body.metode,
+           "bayar": bayar, "kembalian": round(max(0.0, bayar - sisa_bayar), 2), "metode": body.metode,
            "nip": emp["nip"] if emp else None, "nama_member": emp["nama"] if emp else None, "kasir": kasir,
            "shift": "Pagi" if hour < 13 else "Siang", "poin_didapat": poin_didapat, "poin_dipakai": poin_dipakai,
+           "voucher_code": voucher["code"] if voucher else None, "voucher_nominal": voucher_nominal,
+           "deposit_dipakai": deposit_dipakai, "sisa_bayar": sisa_bayar,
            "sync_status": None, "created_at": ts.isoformat(timespec="seconds")}
-    if body.metode == "POTONG_GAJI":
+    if body.metode == "POTONG_GAJI" and sisa_bayar > 0:
         log = await create_deduction(idempotency_key=f"MART-{no}", nip=emp["nip"], nama=emp["nama"], sumber="THI_MART",
-                                     referensi=no, nominal=total, keterangan=f"Belanja THI Mart {no}",
+                                     referensi=no, nominal=sisa_bayar, keterangan=f"Belanja THI Mart {no}",
                                      periode=ts.strftime("%Y-%m"), timestamp=ts.isoformat(timespec="seconds"), send=send)
         doc["sync_status"] = log["status"]
     await db.sales.insert_one(dict(doc))

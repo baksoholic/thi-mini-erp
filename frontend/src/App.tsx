@@ -22,11 +22,12 @@ import SettingsPage from "@/pages/Settings";
 import Portal from "@/pages/Portal";
 import Klub from "@/pages/Klub";
 import KasBank from "@/pages/KasBank";
+import Benefits from "@/pages/Benefits";
 
 const PAGES: Record<string, React.ReactNode> = {
   "/dashboard": <DashboardPage />, "/pos": <Pos />, "/inventory": <Inventory />, "/katering": <Katering />,
   "/finance": <Finance />, "/assets": <Assets />, "/accounting": <Accounting />, "/hrms": <Hrms />,
-  "/settings": <SettingsPage />, "/portal": <Portal />, "/klub": <Klub />, "/kas-bank": <KasBank />,
+  "/settings": <SettingsPage />, "/portal": <Portal />, "/klub": <Klub />, "/kas-bank": <KasBank />, "/benefits": <Benefits />,
 };
 
 function PegawaiOnAdminHost() {

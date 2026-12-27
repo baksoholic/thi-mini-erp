@@ -18,7 +18,7 @@ from models.schemas import DailySummary, PaySlip, SendResult
 router = APIRouter()
 log = logging.getLogger(__name__)
 DEFAULT_SUMMARY_EMAIL = "ypitunasharapanilahi@gmail.com"
-SRC = [("THI_MART", "THI Mart"), ("KATERING", "Katering"), ("FINANCE", "Angsuran Pembiayaan"), ("KLUB", "SPP Bimbel & Klub (anak)")]
+SRC = [("THI_MART", "THI Mart"), ("DEPOSIT_MART", "Deposit THI Mart"), ("KATERING", "Katering"), ("FINANCE", "Angsuran Pembiayaan"), ("KLUB", "SPP Bimbel & Klub (anak)")]
 
 
 # ---------- Slip Potongan ----------

@@ -32,6 +32,7 @@ export const NAV: NavItem[] = [
   { path: "/inventory", label: "Produk & Inventori", perm: "inventory.read", group: "Unit Usaha" },
   { path: "/katering", label: "Katering Internal", perm: "katering.read", group: "Unit Usaha" },
   { path: "/finance", label: "Pembiayaan Pegawai", perm: "finance.read", group: "Unit Usaha" },
+  { path: "/benefits", label: "Deposit & e-Voucher", perm: "finance.read", group: "Unit Usaha" },
   { path: "/klub", label: "Bimbel & Klub", perm: "finance.read", group: "Unit Usaha" },
   { path: "/kas-bank", label: "Rekening & Piutang", perm: "finance.read", group: "Keuangan" },
   { path: "/assets", label: "Aset Tetap", perm: "assets.read", group: "Keuangan" },

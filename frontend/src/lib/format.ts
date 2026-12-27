@@ -42,11 +42,12 @@ export const METODE_LABEL: Record<string, string> = {
   QRIS: "QRIS/Transfer",
   TRANSFER: "Transfer",
   POTONG_GAJI: "Potong Gaji (HRMS)",
+  DEPOSIT: "Deposit THI Mart",
   TAGIHAN: "Tagihan Bulanan",
   TAGIHAN_LEMBAGA: "Tagihan Lembaga",
   HUTANG: "Hutang (Tempo)",
 };
-export const SUMBER_LABEL: Record<string, string> = { THI_MART: "THI Mart", KATERING: "Katering", FINANCE: "Finance", KLUB: "Klub/Bimbel" };
+export const SUMBER_LABEL: Record<string, string> = { THI_MART: "THI Mart", DEPOSIT_MART: "Deposit THI Mart", KATERING: "Katering", FINANCE: "Finance", KLUB: "Klub/Bimbel" };
 export const UNIT_OPTIONS: [string, string][] = [["MART", "THI Mart"], ["KATERING", "Katering"], ["FINANCE", "Finance"], ["BIMBEL", "Bimbel"], ["PANAHAN", "Sekolah Panahan"], ["FUTSAL", "Sekolah Futsal"]];
 export const BEBAN_OPTIONS: [string, string][] = [
   ["6101", "Beban Operasional Lainnya"],

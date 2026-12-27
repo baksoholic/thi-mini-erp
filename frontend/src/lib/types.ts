@@ -31,6 +31,7 @@ export interface Employee {
   status_aktif: boolean;
   limit_potong_gaji: number;
   poin: number;
+  deposit_saldo?: number;
   synced_at: string | null;
   sisa_limit: number | null;
 }
@@ -87,13 +88,14 @@ export interface SaleItem {
   hpp: number;
   subtotal: number;
 }
-export type PayMethod = "TUNAI" | "QRIS" | "POTONG_GAJI";
+export type PayMethod = "TUNAI" | "QRIS" | "POTONG_GAJI" | "DEPOSIT";
 export interface SaleIn {
   items: { product_id: string; qty: number }[];
   metode: PayMethod;
   nip: string | null;
   poin_dipakai: number;
   bayar: number | null;
+  voucher_code?: string | null;
 }
 export interface Sale {
   id: string;
@@ -114,6 +116,10 @@ export interface Sale {
   shift: string;
   poin_didapat: number;
   poin_dipakai: number;
+  voucher_code?: string | null;
+  voucher_nominal?: number;
+  deposit_dipakai?: number;
+  sisa_bayar?: number | null;
   sync_status: string | null;
   email_to: string | null;
   email_status: string | null;
@@ -303,6 +309,7 @@ export interface RekapRow {
   katering: number;
   finance: number;
   klub: number;
+  deposit_mart?: number;
   total: number;
   status: string;
 }
@@ -326,6 +333,46 @@ export interface SettingsOut {
   google_secret_hint: string;
   google_redirect_uri: string;
   google_enabled: boolean;
+  deposit_nominal: number;
+  deposit_excluded_units: string[];
+  external_token_set: boolean;
+  external_token_hint: string;
+}
+
+export interface DepositLog {
+  id: string;
+  nip: string;
+  nama: string;
+  unit_kerja: string;
+  periode: string;
+  tanggal: string;
+  tipe: "MASUK" | "KELUAR";
+  nominal: number;
+  keterangan: string;
+  created_at: string;
+}
+
+export interface Voucher {
+  id: string;
+  code: string;
+  nip_pegawai: string;
+  nama_pegawai: string;
+  nominal: number;
+  event_program: string;
+  berlaku_mulai: string;
+  expired_at: string;
+  referensi_slip: string;
+  status: "AKTIF" | "TERPAKAI" | "KEDALUWARSA";
+  used_at: string | null;
+  used_invoice: string | null;
+  used_amount: number;
+  created_at: string;
+}
+
+export interface PortalBenefits {
+  deposit_saldo: number;
+  deposit_logs: DepositLog[];
+  vouchers: Voucher[];
 }
 export interface TestConn {
   ok: boolean;

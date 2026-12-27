@@ -13,7 +13,7 @@ load_dotenv(ROOT_DIR / '.env')
 
 # MongoDB connection
 from lib.db import client, db, ensure_indexes
-from routers import accounting, auth, finance, hrms, katering, mart, portal, reports_extra, division, member_recap
+from routers import accounting, auth, benefits, division, finance, hrms, katering, mart, member_recap, portal, reports_extra
 
 
 @asynccontextmanager
@@ -36,7 +36,7 @@ async def root():
     return {"message": "Mini ERP Unit Usaha YPI THI"}
 
 
-for r in (auth, mart, katering, finance, hrms, accounting, portal, reports_extra, division, member_recap):
+for r in (auth, mart, katering, finance, hrms, accounting, portal, reports_extra, division, member_recap, benefits):
     api_router.include_router(r.router)
 
 app.add_middleware(

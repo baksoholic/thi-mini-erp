@@ -20,6 +20,9 @@ DEFAULT_SETTINGS = {
     "google_client_id": os.environ.get("GOOGLE_CLIENT_ID", ""),
     "google_client_secret": os.environ.get("GOOGLE_CLIENT_SECRET", ""),
     "google_redirect_uri": os.environ.get("GOOGLE_REDIRECT_URI", ""),
+    "deposit_nominal": 50000,
+    "deposit_excluded_units": [],
+    "external_api_token": os.environ.get("EXTERNAL_API_TOKEN", ""),
 }
 
 MOCK_EMPLOYEES = [
