@@ -8,6 +8,7 @@ import { can, useMe, useToday } from "@/lib/auth";
 import type { Employee, Expense, Invoice, KatRekapRow, KitchenItem, KitchenMove, Order, Package, Student, StudentIn } from "@/lib/types";
 import { BEBAN_OPTIONS, download, errMsg, METODE_LABEL, num, rp, tgl, UNIT_SEKOLAH } from "@/lib/format";
 import { Empty, Field, Kpi, Money, PageHeader, Panel, SimpleSelect, StatusBadge } from "@/components/kit";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { AccountSelect } from "@/components/AccountSelect";
 import { Input } from "@/components/ui/input";
@@ -167,6 +168,7 @@ function Billing({ writable }: { writable: boolean }) {
 function Customers({ writable, employees, students }: { writable: boolean; employees: Employee[]; students: Student[] }) {
   const [open, setOpen] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Student | null>(null);
   const emptyS: StudentIn = { nis: "", nama: "", unit: "SDIT THI", kelas: "", ortu_nama: "", ortu_hp: "" };
   const [f, setF] = useState<StudentIn>(emptyS);
   const save = useMutation({
@@ -176,7 +178,7 @@ function Customers({ writable, employees, students }: { writable: boolean; emplo
   });
   const del = useMutation({
     mutationFn: (id: string) => apiDelete(`/students/${id}`),
-    onSuccess: () => { refresh("students"); toast.success("Siswa dihapus"); },
+    onSuccess: () => { refresh("students"); setDeleteTarget(null); toast.success("Siswa dihapus"); },
     onError: (e) => toast.error(errMsg(e)),
   });
   const openNew = () => { setEditId(null); setF(emptyS); setOpen(true); };
@@ -201,8 +203,8 @@ function Customers({ writable, employees, students }: { writable: boolean; emplo
               <TableCell className="text-xs">{s.ortu_nama}<div className="text-slate-500">{s.ortu_hp}</div></TableCell>
               {writable && (
                 <TableCell className="whitespace-nowrap text-right">
-                  <Button size="icon-xs" variant="ghost" onClick={() => openEdit(s)} title="Edit siswa"><Pencil /></Button>
-                  <Button size="icon-xs" variant="ghost" className="text-red-600 hover:text-red-700" onClick={() => { if (window.confirm(`Hapus siswa ${s.nama}?`)) del.mutate(s.id); }} title="Hapus siswa"><Trash2 /></Button>
+                  <Button size="icon-xs" variant="ghost" onClick={() => openEdit(s)} title="Edit siswa" aria-label={`Edit siswa ${s.nama}`}><Pencil /></Button>
+                  <Button size="icon-xs" variant="ghost" className="text-red-600 hover:text-red-700" onClick={() => setDeleteTarget(s)} title="Hapus siswa" aria-label={`Hapus siswa ${s.nama}`}><Trash2 /></Button>
                 </TableCell>
               )}
             </TableRow>
@@ -230,6 +232,14 @@ function Customers({ writable, employees, students }: { writable: boolean; emplo
           <DialogFooter><Button onClick={() => save.mutate()} disabled={!f.nis || !f.nama || save.isPending} data-testid="student-save-button">{editId ? "Simpan Perubahan" : "Simpan"}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        title="Hapus Data Siswa?"
+        description={`Data siswa "${deleteTarget?.nama ?? ""}" akan dihapus permanen.`}
+        pending={del.isPending}
+        onConfirm={() => deleteTarget && del.mutate(deleteTarget.id)}
+      />
     </div>
   );
 }
@@ -237,6 +247,7 @@ function Customers({ writable, employees, students }: { writable: boolean; emplo
 function Packages({ writable, packages }: { writable: boolean; packages: Package[] }) {
   const emptyP = { nama: "", kategori: "PEGAWAI", harga: "", deskripsi: "" };
   const [editId, setEditId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Package | null>(null);
   const [f, setF] = useState(emptyP);
   const save = useMutation({
     mutationFn: () => (editId ? apiPut<Package>(`/catering/packages/${editId}`, { ...f, harga: Number(f.harga) }) : apiPost<Package>("/catering/packages", { ...f, harga: Number(f.harga) })),
@@ -245,7 +256,7 @@ function Packages({ writable, packages }: { writable: boolean; packages: Package
   });
   const del = useMutation({
     mutationFn: (id: string) => apiDelete(`/catering/packages/${id}`),
-    onSuccess: () => { refresh("packages"); toast.success("Paket dihapus"); },
+    onSuccess: () => { refresh("packages"); setDeleteTarget(null); toast.success("Paket dihapus"); },
     onError: (e) => toast.error(errMsg(e)),
   });
   const startEdit = (p: Package) => { setEditId(p.id); setF({ nama: p.nama, kategori: p.kategori, harga: String(p.harga), deskripsi: p.deskripsi }); };
@@ -258,8 +269,8 @@ function Packages({ writable, packages }: { writable: boolean; packages: Package
               <div className="text-[10px] font-semibold uppercase tracking-[0.14em] text-gold">{p.kategori === "PEGAWAI" ? "Pegawai" : "Siswa"}</div>
               {writable && (
                 <div className="flex gap-1">
-                  <Button size="icon-xs" variant="ghost" onClick={() => startEdit(p)} title="Edit paket"><Pencil /></Button>
-                  <Button size="icon-xs" variant="ghost" className="text-red-600 hover:text-red-700" onClick={() => { if (window.confirm(`Hapus paket "${p.nama}"?`)) del.mutate(p.id); }} title="Hapus paket"><Trash2 /></Button>
+                  <Button size="icon-xs" variant="ghost" onClick={() => startEdit(p)} title="Edit paket" aria-label={`Edit paket ${p.nama}`}><Pencil /></Button>
+                  <Button size="icon-xs" variant="ghost" className="text-red-600 hover:text-red-700" onClick={() => setDeleteTarget(p)} title="Hapus paket" aria-label={`Hapus paket ${p.nama}`}><Trash2 /></Button>
                 </div>
               )}
             </div>
@@ -283,6 +294,14 @@ function Packages({ writable, packages }: { writable: boolean; packages: Package
           </div>
         </Panel>
       )}
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        title="Hapus Paket Menu?"
+        description={`Paket menu "${deleteTarget?.nama ?? ""}" akan dihapus permanen.`}
+        pending={del.isPending}
+        onConfirm={() => deleteTarget && del.mutate(deleteTarget.id)}
+      />
     </div>
   );
 }
@@ -296,6 +315,7 @@ function Kitchen({ writable }: { writable: boolean }) {
   const [op, setOp] = useState<Record<string, string>>({});
   const [newItem, setNewItem] = useState({ nama: "", kategori: "Lauk", satuan: "kg" });
   const [editItem, setEditItem] = useState<KitchenItem | null>(null);
+  const [deleteItem, setDeleteItem] = useState<KitchenItem | null>(null);
   const selectedItem = items.find((i) => i.id === mv.item_id);
   const satuanMap = Object.fromEntries(items.map((i) => [i.id, i.satuan]));
   const k = () => refresh("kitchen-items", "kitchen-moves", "kitchen-expenses", "dashboard");
@@ -323,7 +343,7 @@ function Kitchen({ writable }: { writable: boolean }) {
   });
   const delItem = useMutation({
     mutationFn: (id: string) => apiDelete(`/kitchen/items/${id}`),
-    onSuccess: () => { k(); toast.success("Bahan dihapus"); },
+    onSuccess: () => { k(); setDeleteItem(null); toast.success("Bahan dihapus"); },
     onError: (e) => toast.error(errMsg(e)),
   });
   return (
@@ -371,8 +391,8 @@ function Kitchen({ writable }: { writable: boolean }) {
                 <TableCell><Input type="number" className="h-8" value={op[i.id] ?? ""} onChange={(e) => setOp({ ...op, [i.id]: e.target.value })} disabled={!writable} data-testid={`kitchen-opname-${i.id}`} /></TableCell>
                 {writable && (
                   <TableCell className="whitespace-nowrap text-right">
-                    <Button size="icon-xs" variant="ghost" onClick={() => { setEditItem(i); setNewItem({ nama: i.nama, kategori: i.kategori, satuan: i.satuan }); }} title="Edit bahan"><Pencil /></Button>
-                    <Button size="icon-xs" variant="ghost" className="text-red-600 hover:text-red-700" onClick={() => { if (window.confirm(`Hapus bahan "${i.nama}"?`)) delItem.mutate(i.id); }} title="Hapus bahan"><Trash2 /></Button>
+                    <Button size="icon-xs" variant="ghost" onClick={() => { setEditItem(i); setNewItem({ nama: i.nama, kategori: i.kategori, satuan: i.satuan }); }} title="Edit bahan" aria-label={`Edit bahan ${i.nama}`}><Pencil /></Button>
+                    <Button size="icon-xs" variant="ghost" className="text-red-600 hover:text-red-700" onClick={() => setDeleteItem(i)} title="Hapus bahan" aria-label={`Hapus bahan ${i.nama}`}><Trash2 /></Button>
                   </TableCell>
                 )}
               </TableRow>
@@ -416,6 +436,14 @@ function Kitchen({ writable }: { writable: boolean }) {
           </Table>
         </Panel>
       </div>
+      <ConfirmDialog
+        open={!!deleteItem}
+        onOpenChange={(o) => !o && setDeleteItem(null)}
+        title="Hapus Bahan Baku?"
+        description={`Bahan "${deleteItem?.nama ?? ""}" akan dihapus permanen.`}
+        pending={delItem.isPending}
+        onConfirm={() => deleteItem && delItem.mutate(deleteItem.id)}
+      />
     </div>
   );
 }

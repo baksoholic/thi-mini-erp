@@ -72,8 +72,13 @@ export default function Pos() {
     setCart((c) => ({ ...c, [p.id]: qty }));
   };
   const [scan, setScan] = useState("");
+  const isImeComposing = (e: React.KeyboardEvent<HTMLInputElement>) =>
+    e.nativeEvent.isComposing || e.keyCode === 229;
+
   const onScanMember = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (isImeComposing(e)) return;
     const v = scan.trim().toLowerCase();
     const hit = employees.find((x) => x.nip.toLowerCase() === v || x.no_hp === v || x.email === v);
     if (hit) { setNip(hit.nip); setScan(""); toast.success(`Member: ${hit.nama}`); } else toast.error("Member tidak ditemukan");
@@ -121,6 +126,8 @@ export default function Pos() {
 
   const onScan = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (isImeComposing(e)) return;
     const hit = products.find((p) => p.kode === q.trim()) ?? (shown.length === 1 ? shown[0] : undefined);
     if (hit) { add(hit); setQ(""); }
   };
@@ -204,7 +211,12 @@ export default function Pos() {
               <Input
                 value={voucherInput}
                 onChange={(e) => setVoucherInput(e.target.value.toUpperCase())}
-                onKeyDown={(e) => { if (e.key === "Enter" && voucherInput.trim()) checkVoucher.mutate(voucherInput); }}
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  if (isImeComposing(e) || !voucherInput.trim()) return;
+                  checkVoucher.mutate(voucherInput);
+                }}
                 placeholder="Kode e-Voucher (VCH-XXXX-XXXX)"
                 className="h-9 bg-white font-mono text-xs uppercase"
                 data-testid="pos-voucher-input"
@@ -216,7 +228,7 @@ export default function Pos() {
             {appliedVoucher && (
               <div className="flex items-center justify-between rounded-lg bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
                 <span><b>{appliedVoucher.code}</b> · {rp(appliedVoucher.nominal)} (sekali pakai)</span>
-                <button type="button" onClick={() => { setAppliedVoucher(null); setVoucherInput(""); }}><X className="size-3.5" /></button>
+                <button type="button" aria-label="Hapus e-Voucher" onClick={() => { setAppliedVoucher(null); setVoucherInput(""); }}><X className="size-3.5" /></button>
               </div>
             )}
           </div>

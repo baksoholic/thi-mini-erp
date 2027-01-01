@@ -119,6 +119,7 @@ export default function Landing() {
           src="/images/hero-blanja.jpg"
           alt=""
           aria-hidden="true"
+          fetchPriority="high"
           className="pointer-events-none absolute inset-0 size-full object-cover opacity-15"
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-emerald-deep via-emerald-deep/90 to-emerald-deep/70" />
@@ -162,6 +163,7 @@ export default function Landing() {
                 <img
                   src="/images/hero-blanja.jpg"
                   alt="THI Mart dan Unit Usaha YPI Tunas Harapan Ilahi"
+                  fetchPriority="high"
                   className="size-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-emerald-deep/80 via-transparent to-transparent" />
@@ -194,6 +196,7 @@ export default function Landing() {
                 <img
                   src={l.src}
                   alt={l.name}
+                  decoding="async"
                   className="h-14 w-auto max-w-[160px] object-contain sm:h-16 sm:max-w-[180px]"
                 />
               </div>
@@ -223,6 +226,7 @@ export default function Landing() {
                   src={image}
                   alt={title}
                   loading="lazy"
+                  decoding="async"
                   className="size-full object-cover transition duration-500 group-hover:scale-105"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
@@ -233,6 +237,8 @@ export default function Landing() {
                 <img
                   src={logo}
                   alt={`Logo ${title}`}
+                  loading="lazy"
+                  decoding="async"
                   className="absolute bottom-3 right-3 h-10 w-auto max-w-[110px] rounded-xl bg-white object-contain px-2 py-1 shadow-md ring-1 ring-black/5"
                 />
               </div>
@@ -273,6 +279,8 @@ export default function Landing() {
             src="/images/login-bg.jpg"
             alt=""
             aria-hidden="true"
+            loading="lazy"
+            decoding="async"
             className="pointer-events-none absolute inset-0 size-full object-cover opacity-20 mix-blend-luminosity"
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-emerald-deep/90 via-emerald-brand/75 to-emerald-deep/80" />

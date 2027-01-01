@@ -74,6 +74,7 @@ export default function Login() {
         src={bgImage}
         alt=""
         aria-hidden="true"
+        fetchPriority="high"
         className="pointer-events-none absolute inset-0 size-full object-cover"
       />
       {/* Clean solid emerald translucent overlay (no pattern) */}
@@ -164,6 +165,7 @@ export default function Login() {
                       <Input
                         id="name"
                         required
+                        autoComplete="name"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="Ahmad Fauzi"

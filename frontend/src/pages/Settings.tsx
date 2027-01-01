@@ -8,6 +8,7 @@ import { useMe } from "@/lib/auth";
 import type { DailySummary, Employee, SendResult, SettingsOut, TestConn, UserAdmin } from "@/lib/types";
 import { errMsg, ROLE_OPTIONS, rp, tglJam } from "@/lib/format";
 import { Field, Loading, PageHeader, Panel, SimpleSelect } from "@/components/kit";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -114,6 +115,7 @@ function Users() {
   const [addOpen, setAddOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
   const [resetUser, setResetUser] = useState<UserAdmin | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<UserAdmin | null>(null);
   const [newPassword, setNewPassword] = useState("");
   const patch = useMutation({
     mutationFn: ({ u, role, nip }: { u: UserAdmin; role: string; nip: string | null }) => apiPatch<UserAdmin>(`/users/${u.user_id}`, { role, nip }),
@@ -147,7 +149,7 @@ function Users() {
   });
   const del = useMutation({
     mutationFn: (id: string) => apiDelete(`/users/${id}`),
-    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["users"] }); toast.success("Pengguna dihapus"); },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["users"] }); setDeleteTarget(null); toast.success("Pengguna dihapus"); },
     onError: (e) => toast.error(errMsg(e)),
   });
   const nipOptions: [string, string][] = [
@@ -183,8 +185,8 @@ function Users() {
               <TableCell className="whitespace-nowrap text-right">
                 {u.user_id !== me?.user_id && (
                   <>
-                    <Button size="icon-xs" variant="ghost" title="Reset kata sandi" onClick={() => { setResetUser(u); setNewPassword(""); }} data-testid={`user-reset-${u.user_id}`}><KeyRound /></Button>
-                    <Button size="icon-xs" variant="ghost" className="text-red-600 hover:text-red-700" title="Hapus pengguna" onClick={() => { if (window.confirm(`Hapus pengguna ${u.email}?`)) del.mutate(u.user_id); }} data-testid={`user-delete-${u.user_id}`}><Trash2 /></Button>
+                    <Button size="icon-xs" variant="ghost" title="Reset kata sandi" aria-label={`Reset kata sandi ${u.email}`} onClick={() => { setResetUser(u); setNewPassword(""); }} data-testid={`user-reset-${u.user_id}`}><KeyRound /></Button>
+                    <Button size="icon-xs" variant="ghost" className="text-red-600 hover:text-red-700" title="Hapus pengguna" aria-label={`Hapus pengguna ${u.email}`} onClick={() => setDeleteTarget(u)} data-testid={`user-delete-${u.user_id}`}><Trash2 /></Button>
                   </>
                 )}
               </TableCell>
@@ -230,6 +232,15 @@ function Users() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+        title="Hapus Pengguna?"
+        description={`Akun "${deleteTarget?.email ?? ""}" beserta seluruh sesi loginnya akan dihapus.`}
+        pending={del.isPending}
+        onConfirm={() => deleteTarget && del.mutate(deleteTarget.user_id)}
+      />
     </Panel>
   );
 }
